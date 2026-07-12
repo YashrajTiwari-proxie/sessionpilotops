@@ -343,7 +343,7 @@
 			<div class="card" style="min-height: 160px;">
 				<div class="card-header">
 					<span class="card-title">Item Requests</span>
-					<a href="/inventory/requests" class="btn btn-ghost" style="height: 26px; font-size: 12px;">View all</a>
+					<a href="/inventory" class="btn btn-ghost" style="height: 26px; font-size: 12px;">View all</a>
 				</div>
 				<div class="card-body">
 					{#if data.pendingItemRequests > 0}
@@ -573,7 +573,7 @@
 			<div class="card" style="min-height: 180px;">
 				<div class="card-header">
 					<span class="card-title">Item Requests</span>
-					<a href="/inventory/requests" class="btn btn-ghost" style="height: 26px; font-size: 12px;">Request an item</a>
+					<a href="/inventory" class="btn btn-ghost" style="height: 26px; font-size: 12px;">Request an item</a>
 				</div>
 				<div class="card-body">
 					<EmptyState message="Missing an ingredient or need to report waste? Submit a request for your manager." />

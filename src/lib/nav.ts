@@ -71,14 +71,6 @@ export const NAV_ITEMS: NavItem[] = [
 		href: '/inventory',
 		label: 'Inventory & Waste',
 		icon: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8.6L12 13l8.7-4.4M12 22V13"/>',
-		roles: ['owner', 'ops_manager', 'manager', 'supervisor'],
-		group: 'Operations',
-		featureKey: 'inventory'
-	},
-	{
-		href: '/inventory/requests',
-		label: 'Item Requests',
-		icon: '<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>',
 		roles: ALL_ROLES,
 		group: 'Operations',
 		featureKey: 'inventory'
