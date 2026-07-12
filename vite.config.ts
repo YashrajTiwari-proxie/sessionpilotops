@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
@@ -11,10 +11,10 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// adapter-auto detects the hosting platform (Vercel, Netlify, Cloudflare, Node, etc.)
-			// at deploy time and swaps in the matching adapter automatically - no per-host
-			// config needed. "No adapter specified"/"Could not detect..." during a local
-			// `npm run build` is expected; the real host's build environment resolves it.
+			// Deployed as a plain Docker container on the VPS (via Dokploy), not on a
+			// platform adapter-auto can detect - adapter-node builds a standalone Node
+			// server (build/index.js) that runs anywhere, which is what the Dockerfile
+			// at the repo root starts.
 			adapter: adapter()
 		})
 	]
