@@ -16,6 +16,13 @@
 		return () => clearInterval(t);
 	});
 
+	$effect(() => {
+		const ping = () => fetch(`/kiosk/${data.kioskToken}/heartbeat`, { method: 'POST' }).catch(() => {});
+		ping();
+		const t = setInterval(ping, 20000);
+		return () => clearInterval(t);
+	});
+
 	let qrDataUrl = $state<string | null>(null);
 	$effect(() => {
 		if (data.checkinMethod !== 'qr') return;

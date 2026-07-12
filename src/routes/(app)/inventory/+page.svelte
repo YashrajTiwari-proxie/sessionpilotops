@@ -148,9 +148,27 @@
 							<tr>
 								<td>{item.name}</td>
 								<td class="num">
-									<span class="badge {item.current_stock === 0 ? 'danger' : 'muted'}">
-										{item.current_stock} {item.unit}
-									</span>
+									<div class="qty-stepper">
+										{#if data.canManage}
+											<form method="POST" action="?/adjustStock" use:enhance>
+												<input type="hidden" name="itemId" value={item.id} />
+												<input type="hidden" name="type" value="adjust" />
+												<input type="hidden" name="quantity" value="1" />
+												<button class="stepper-btn" type="submit" disabled={item.current_stock === 0} aria-label="Decrease stock by 1">−</button>
+											</form>
+										{/if}
+										<span class="badge {item.current_stock === 0 ? 'danger' : 'muted'}">
+											{item.current_stock} {item.unit}
+										</span>
+										{#if data.canManage}
+											<form method="POST" action="?/adjustStock" use:enhance>
+												<input type="hidden" name="itemId" value={item.id} />
+												<input type="hidden" name="type" value="purchase" />
+												<input type="hidden" name="quantity" value="1" />
+												<button class="stepper-btn" type="submit" aria-label="Increase stock by 1">+</button>
+											</form>
+										{/if}
+									</div>
 								</td>
 								<td class="num">{item.min_stock} {item.unit}</td>
 								<td class="num">
@@ -303,5 +321,35 @@
 	.icon-btn:hover {
 		color: var(--text);
 		background: var(--surface-2);
+	}
+
+	.qty-stepper {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.stepper-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		color: var(--text);
+		font-size: 14px;
+		line-height: 1;
+		cursor: pointer;
+	}
+
+	.stepper-btn:hover {
+		background: var(--primary-soft);
+	}
+
+	.stepper-btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
 	}
 </style>

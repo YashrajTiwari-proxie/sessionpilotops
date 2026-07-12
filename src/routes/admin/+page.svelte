@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import { formatCurrency } from '$lib/currency';
+	import RestaurantMap from './RestaurantMap.svelte';
 	import type { Currency } from '$lib/types';
 	import type { PageData } from './$types';
 
@@ -63,6 +64,29 @@
 	</div>
 </div>
 
+<div class="page-header" style="margin-top: 4px;">
+	<p class="section-label" style="margin-bottom: 0;">
+		Live Map · {data.activeBranchCount} active now
+		{#if data.branchesWithoutLocation > 0}
+			<span style="color: var(--muted); font-weight: 400;"> · {data.branchesWithoutLocation} location{data.branchesWithoutLocation === 1 ? '' : 's'} not set</span>
+		{/if}
+	</p>
+	<div class="map-legend">
+		<span class="legend-item"><span class="legend-dot active"></span> Active now</span>
+		<span class="legend-item"><span class="legend-dot"></span> No recent activity</span>
+		<span class="legend-item"><span class="legend-dot locked"></span> Suspended</span>
+	</div>
+</div>
+{#if data.mapBranches.length === 0}
+	<div class="card" style="min-height: 120px; position: relative; margin-bottom: 20px;">
+		<EmptyState message="No branch locations set yet. Owners can set a branch's location from Restaurant & Branches." />
+	</div>
+{:else}
+	<div style="margin-bottom: 20px;">
+		<RestaurantMap branches={data.mapBranches} />
+	</div>
+{/if}
+
 <p class="section-label" style="margin-bottom: 8px;">Needs an invoice this month</p>
 <div class="card" style="position: relative;">
 	{#if data.notYetInvoicedThisMonth.length === 0}
@@ -83,6 +107,35 @@
 </div>
 
 <style>
+	.map-legend {
+		display: flex;
+		gap: 14px;
+		flex-wrap: wrap;
+	}
+
+	.legend-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.legend-dot {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--muted-2);
+	}
+
+	.legend-dot.active {
+		background: var(--success);
+	}
+
+	.legend-dot.locked {
+		background: var(--danger);
+	}
+
 	.needs-invoice-row {
 		text-decoration: none;
 		color: inherit;

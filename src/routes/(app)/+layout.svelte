@@ -5,6 +5,13 @@
 
 	let { children, data } = $props();
 
+	$effect(() => {
+		const ping = () => fetch('/api/presence', { method: 'POST' }).catch(() => {});
+		ping();
+		const t = setInterval(ping, 45000);
+		return () => clearInterval(t);
+	});
+
 	const PLATFORM_NAV_ITEM = {
 		href: '/platform',
 		label: 'Platform Overview',

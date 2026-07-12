@@ -13,6 +13,31 @@
 	let showAddBranch = $state(false);
 	let showHoursFor = $state<string | null>(null);
 	let showAddHoliday = $state(false);
+	let editingLocationFor = $state<string | null>(null);
+	let locateError = $state('');
+	let locating = $state(false);
+
+	function useCurrentLocation(latInputId: string, lngInputId: string) {
+		if (!navigator.geolocation) {
+			locateError = 'Your browser does not support location access.';
+			return;
+		}
+		locating = true;
+		locateError = '';
+		navigator.geolocation.getCurrentPosition(
+			(pos) => {
+				locating = false;
+				const latInput = document.getElementById(latInputId) as HTMLInputElement | null;
+				const lngInput = document.getElementById(lngInputId) as HTMLInputElement | null;
+				if (latInput) latInput.value = String(pos.coords.latitude);
+				if (lngInput) lngInput.value = String(pos.coords.longitude);
+			},
+			() => {
+				locating = false;
+				locateError = 'Could not get your location. Enter it manually instead.';
+			}
+		);
+	}
 
 	const HOLIDAY_TYPE_LABELS: Record<string, string> = {
 		closed: 'Closed all day',
@@ -226,6 +251,52 @@
 					</div>
 					<div class="card-body">
 						{#if branch.address}<p style="font-size: 12px; color: var(--muted); margin-bottom: 8px;">{branch.address}</p>{/if}
+
+						{#if editingLocationFor === branch.id}
+							<form
+								method="POST"
+								action="?/updateLocation"
+								use:enhance={() => {
+									return async ({ update }) => {
+										await update();
+										editingLocationFor = null;
+									};
+								}}
+								style="display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 8px;"
+							>
+								<input type="hidden" name="id" value={branch.id} />
+								<div class="field" style="margin-top: 0;">
+									<label class="field-label" for={`lat-${branch.id}`}>Latitude</label>
+									<input class="field-input" style="width: 120px;" type="number" step="0.000001" id={`lat-${branch.id}`} name="lat" value={branch.gps_lat ?? ''} required />
+								</div>
+								<div class="field" style="margin-top: 0;">
+									<label class="field-label" for={`lng-${branch.id}`}>Longitude</label>
+									<input class="field-input" style="width: 120px;" type="number" step="0.000001" id={`lng-${branch.id}`} name="lng" value={branch.gps_lng ?? ''} required />
+								</div>
+								<button
+									class="btn btn-ghost"
+									type="button"
+									disabled={locating}
+									onclick={() => useCurrentLocation(`lat-${branch.id}`, `lng-${branch.id}`)}
+								>
+									{locating ? 'Locating…' : 'Use my location'}
+								</button>
+								<button class="btn btn-primary" type="submit">Save</button>
+								<button class="btn btn-ghost" type="button" onclick={() => (editingLocationFor = null)}>Cancel</button>
+							</form>
+							{#if locateError}<p class="field-error" style="margin-bottom: 8px;">{locateError}</p>{/if}
+						{:else}
+							<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--muted);">
+								{#if branch.gps_lat != null && branch.gps_lng != null}
+									<span>📍 {branch.gps_lat.toFixed(5)}, {branch.gps_lng.toFixed(5)}</span>
+								{:else}
+									<span>No map location set</span>
+								{/if}
+								<button class="btn btn-ghost" style="height: 24px; padding: 0 8px; font-size: 11px;" onclick={() => (editingLocationFor = branch.id)}>
+									{branch.gps_lat != null ? 'Edit' : 'Set location'}
+								</button>
+							</div>
+						{/if}
 
 						<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
 							{#each branch.branch_areas ?? [] as area}

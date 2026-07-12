@@ -118,6 +118,20 @@ export const actions: Actions = {
 		return { success: true };
 	},
 
+	updateLocation: async ({ request, locals: { supabase } }) => {
+		const formData = await request.formData();
+		const id = String(formData.get('id') ?? '');
+		const lat = Number(formData.get('lat') ?? '');
+		const lng = Number(formData.get('lng') ?? '');
+		if (!id || Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+			return fail(400, { error: 'Enter a valid latitude (-90 to 90) and longitude (-180 to 180).' });
+		}
+
+		const { error: updateError } = await supabase.from('branches').update({ gps_lat: lat, gps_lng: lng }).eq('id', id);
+		if (updateError) return fail(400, { error: updateError.message });
+		return { success: true };
+	},
+
 	deleteBranch: async ({ request, locals: { supabase } }) => {
 		const formData = await request.formData();
 		const id = String(formData.get('id') ?? '');
