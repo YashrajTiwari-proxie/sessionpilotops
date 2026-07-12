@@ -144,5 +144,33 @@ export const actions: Actions = {
 		const { error: updateError } = await supabase.from('profiles').update({ employee_code: code }).eq('id', id);
 		if (updateError) return fail(400, { error: updateError.message });
 		return { success: true };
+	},
+
+	// Employees normally have no real email (see inviteEmployee) and log in
+	// with their employee code instead. This lets a manager set a real email
+	// as an alternative login identifier - the login page already accepts
+	// either, so no other change is needed once this is set.
+	updateLoginEmail: async ({ request, locals: { supabase, user } }) => {
+		const profile = await loadOwnProfile(supabase, user);
+		if (!profile || !MANAGE_ROLES.includes(profile.role)) {
+			return fail(403, { error: 'Not authorized to change login email.' });
+		}
+
+		const formData = await request.formData();
+		const id = String(formData.get('id') ?? '');
+		const email = String(formData.get('loginEmail') ?? '').trim();
+
+		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+			return fail(400, { error: 'Enter a valid email address.' });
+		}
+
+		const { error: updateError } = await getSupabaseAdmin().auth.admin.updateUserById(id, { email, email_confirm: true });
+		if (updateError) {
+			if (updateError.message?.toLowerCase().includes('already been registered') || updateError.code === 'email_exists') {
+				return fail(400, { error: 'That email is already used by another account.' });
+			}
+			return fail(400, { error: updateError.message });
+		}
+		return { success: true, loginEmailSetFor: id, loginEmail: email };
 	}
 };

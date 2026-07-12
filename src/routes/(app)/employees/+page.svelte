@@ -206,6 +206,22 @@
 			</form>
 		</div>
 
+		<div class="field" style="margin-top: 6px;">
+			<label class="field-label" for="edit-login-email">Login email (optional)</label>
+			<form method="POST" action="?/updateLoginEmail" use:enhance style="display: flex; gap: 8px;">
+				<input type="hidden" name="id" value={editingEmployee.id} />
+				<input class="field-input" id="edit-login-email" name="loginEmail" type="email" placeholder="name@example.com" style="flex: 1;" />
+				<button class="btn btn-ghost" type="submit">Save</button>
+			</form>
+			<span class="field-hint">
+				Employees normally log in with their employee ID. Setting an email here lets them log in with it instead - either works
+				afterward.
+			</span>
+			{#if form?.loginEmailSetFor === editingEmployee.id && form?.loginEmail}
+				<p class="field-hint" style="color: var(--primary-dark); margin-top: 4px;">Login email set to {form.loginEmail}.</p>
+			{/if}
+		</div>
+
 		{#if editingEmployee.id !== data.profile?.id}
 			<div class="danger-zone">
 				{#if confirmingDeleteId === editingEmployee.id}
