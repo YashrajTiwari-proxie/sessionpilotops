@@ -74,7 +74,7 @@
 </div>
 
 {#if form?.error}
-	<p class="field-error" style="margin-bottom: 14px;">{form.error}</p>
+	<p class={form && 'limitReached' in form && form.limitReached ? 'limit-banner' : 'field-error'} style="margin-bottom: 14px;">{form.error}</p>
 {/if}
 
 {#if data.restaurant}

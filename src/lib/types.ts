@@ -36,6 +36,8 @@ export interface Restaurant {
 	address: string | null;
 	google_maps_url: string | null;
 	employee_limit: number | null;
+	branch_limit: number | null;
+	plan_tier_id: string | null;
 	branch_number: string | null;
 	archived_at: string | null;
 	archived_by: string | null;
@@ -49,6 +51,15 @@ export interface Restaurant {
 	billing_frequency: BillingFrequency | null;
 	commitment_months: number | null;
 	commitment_start_date: string | null;
+	created_at: string;
+}
+
+export interface PlanTier {
+	id: string;
+	name: string;
+	sort_order: number;
+	branch_limit: number | null;
+	employee_limit: number | null;
 	created_at: string;
 }
 

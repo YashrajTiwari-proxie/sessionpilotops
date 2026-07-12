@@ -5,11 +5,11 @@ import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
 import { generateTempPassword } from '$lib/server/password';
 import { computeAnnualFee, snapshotLicensee, snapshotLicensor } from '$lib/server/contractData';
 import { FEATURE_KEYS } from '$lib/features';
+import { getFeatureFlags, getTierBaseline } from '$lib/server/features';
 
 export const load: PageServerLoad = async ({ params, locals: { supabase } }) => {
-	const [restaurantRes, flagsRes, historyRes, invoicesRes, contractsRes, tiersRes] = await Promise.all([
+	const [restaurantRes, historyRes, invoicesRes, contractsRes, tiersRes] = await Promise.all([
 		supabase.from('restaurants').select('*').eq('id', params.id).single(),
-		supabase.from('restaurant_feature_flags').select('feature_key, enabled').eq('restaurant_id', params.id),
 		supabase
 			.from('restaurant_plan_history')
 			.select('*, profiles(full_name)')
@@ -24,8 +24,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 		error(404, 'Restaurant not found.');
 	}
 
-	const enabledByKey = new Map((flagsRes.data ?? []).map((f) => [f.feature_key, f.enabled]));
-	const features = FEATURE_KEYS.map((f) => ({ ...f, enabled: enabledByKey.get(f.key) ?? true }));
+	// Resolved (tier + per-restaurant override), not just raw override rows -
+	// otherwise these checkboxes silently ignore whatever tier is assigned.
+	const resolvedFlags = await getFeatureFlags(supabase, params.id);
+	const features = FEATURE_KEYS.map((f) => ({ ...f, enabled: resolvedFlags[f.key] ?? true }));
 
 	const invoices = invoicesRes.data ?? [];
 	const totalReceived = invoices.filter((i) => i.status === 'paid').reduce((sum, i) => sum + Number(i.amount), 0);
@@ -99,6 +101,8 @@ export const actions: Actions = {
 		const note = String(formData.get('note') ?? '').trim() || null;
 		const employeeLimitRaw = String(formData.get('employeeLimit') ?? '').trim();
 		const employeeLimit = employeeLimitRaw ? Number(employeeLimitRaw) : null;
+		const branchLimitRaw = String(formData.get('branchLimit') ?? '').trim();
+		const branchLimit = branchLimitRaw ? Number(branchLimitRaw) : null;
 
 		if (!planPriceAmount || planPriceAmount <= 0) return fail(400, { error: 'Enter a plan price greater than zero.', section: 'plan' as const });
 
@@ -114,7 +118,10 @@ export const actions: Actions = {
 		});
 		if (rpcError) return fail(400, { error: rpcError.message, section: 'plan' as const });
 
-		const { error: limitError } = await supabase.from('restaurants').update({ employee_limit: employeeLimit }).eq('id', params.id);
+		const { error: limitError } = await supabase
+			.from('restaurants')
+			.update({ employee_limit: employeeLimit, branch_limit: branchLimit })
+			.eq('id', params.id);
 		if (limitError) return fail(400, { error: limitError.message, section: 'plan' as const });
 
 		return { success: true, section: 'plan' as const };
@@ -140,13 +147,39 @@ export const actions: Actions = {
 
 	updateFeatures: async ({ request, params, locals: { supabase } }) => {
 		const formData = await request.formData();
-		const rows = FEATURE_KEYS.map((f) => ({
-			restaurant_id: params.id,
-			feature_key: f.key,
-			enabled: formData.get(f.key) === 'on'
-		}));
-		const { error: upsertError } = await supabase.from('restaurant_feature_flags').upsert(rows, { onConflict: 'restaurant_id,feature_key' });
-		if (upsertError) return fail(400, { error: upsertError.message, section: 'features' as const });
+
+		// Diff against the assigned tier's own baseline rather than always
+		// writing a hard override for every key - otherwise saving this form
+		// (even without changing anything) freezes in whatever the checkboxes
+		// happened to show and permanently defeats the tier, which is exactly
+		// what caused features to appear "not assigned" after picking a tier.
+		const { data: restaurant } = await supabase.from('restaurants').select('plan_tier_id').eq('id', params.id).maybeSingle();
+		const baseline = await getTierBaseline(supabase, restaurant?.plan_tier_id);
+
+		const toUpsert: { restaurant_id: string; feature_key: string; enabled: boolean }[] = [];
+		const toDeleteKeys: string[] = [];
+		for (const f of FEATURE_KEYS) {
+			const submitted = formData.get(f.key) === 'on';
+			if (submitted === baseline[f.key]) {
+				toDeleteKeys.push(f.key);
+			} else {
+				toUpsert.push({ restaurant_id: params.id, feature_key: f.key, enabled: submitted });
+			}
+		}
+
+		if (toUpsert.length > 0) {
+			const { error: upsertError } = await supabase.from('restaurant_feature_flags').upsert(toUpsert, { onConflict: 'restaurant_id,feature_key' });
+			if (upsertError) return fail(400, { error: upsertError.message, section: 'features' as const });
+		}
+		if (toDeleteKeys.length > 0) {
+			const { error: deleteError } = await supabase
+				.from('restaurant_feature_flags')
+				.delete()
+				.eq('restaurant_id', params.id)
+				.in('feature_key', toDeleteKeys);
+			if (deleteError) return fail(400, { error: deleteError.message, section: 'features' as const });
+		}
+
 		return { success: true, section: 'features' as const };
 	},
 

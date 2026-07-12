@@ -63,7 +63,7 @@
 </div>
 
 {#if form?.error}
-	<p class="field-error" style="margin-bottom: 14px;">{form.error}</p>
+	<p class={form && 'limitReached' in form && form.limitReached ? 'limit-banner' : 'field-error'} style="margin-bottom: 14px;">{form.error}</p>
 {/if}
 {#if form?.success}
 	<div class="badge success" style="display: inline-flex; margin-bottom: 14px;">Saved.</div>

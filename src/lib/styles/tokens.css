@@ -552,6 +552,19 @@ a.card:hover {
 	padding: 8px 12px;
 }
 
+/* Plan-limit-reached message - a notch more prominent than a plain
+   validation error, since it's telling the customer to contact support
+   and upgrade rather than just fix a form field. */
+.limit-banner {
+	font-size: 13px;
+	font-weight: 500;
+	color: #7a4a00;
+	background: #fff4e0;
+	border: 1.5px solid #f0b429;
+	border-radius: var(--radius-sm);
+	padding: 12px 14px;
+}
+
 /* ---------- Toggle ---------- */
 
 .toggle {

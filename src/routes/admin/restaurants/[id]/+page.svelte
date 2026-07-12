@@ -202,8 +202,14 @@
 					<input class="field-input" type="date" id="commitmentStartDate" name="commitmentStartDate" value={data.restaurant.commitment_start_date ?? ''} />
 				</div>
 				<div class="field">
-					<label class="field-label" for="employeeLimit">Employee limit (for the contract)</label>
+					<label class="field-label" for="employeeLimit">Employee limit override</label>
 					<input class="field-input" type="number" min="1" id="employeeLimit" name="employeeLimit" value={data.restaurant.employee_limit ?? ''} />
+					<span class="field-hint">Blank = use the assigned plan's limit. Also used on the contract.</span>
+				</div>
+				<div class="field">
+					<label class="field-label" for="branchLimit">Branch limit override</label>
+					<input class="field-input" type="number" min="1" id="branchLimit" name="branchLimit" value={data.restaurant.branch_limit ?? ''} />
+					<span class="field-hint">Blank = use the assigned plan's limit.</span>
 				</div>
 			</div>
 			<div class="field" style="margin-top: 10px;">

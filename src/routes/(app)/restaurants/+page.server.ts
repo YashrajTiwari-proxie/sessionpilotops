@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
+import { getEffectiveLimits, countBranches, limitReachedMessage } from '$lib/server/planLimits';
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -99,6 +100,14 @@ export const actions: Actions = {
 
 		if (!name) return fail(400, { error: 'Branch name is required.' });
 		if (!profile?.restaurant_id) return fail(400, { error: 'No restaurant found.' });
+
+		const limits = await getEffectiveLimits(supabase, profile.restaurant_id);
+		if (limits.branchLimit !== null) {
+			const currentCount = await countBranches(supabase, profile.restaurant_id);
+			if (currentCount >= limits.branchLimit) {
+				return fail(403, { error: limitReachedMessage(limits.tierName, limits.branchLimit, 'branches'), limitReached: true });
+			}
+		}
 
 		const { error: insertError } = await supabase.from('branches').insert({
 			restaurant_id: profile.restaurant_id,

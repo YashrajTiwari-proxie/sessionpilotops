@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
 import { loadOwnProfile } from '$lib/server/profile';
 import { generateTempPassword } from '$lib/server/password';
 import { generateEmployeeCode, generateInternalLoginEmail } from '$lib/server/employeeCode';
+import { getEffectiveLimits, countActiveEmployees, limitReachedMessage } from '$lib/server/planLimits';
 
 const MANAGE_ROLES = ['owner', 'ops_manager', 'manager'];
 
@@ -44,6 +45,14 @@ export const actions: Actions = {
 		}
 		if (!profile?.restaurant_id) {
 			return fail(400, { error: 'No restaurant found.' });
+		}
+
+		const limits = await getEffectiveLimits(supabase, profile.restaurant_id);
+		if (limits.employeeLimit !== null) {
+			const currentCount = await countActiveEmployees(supabase, profile.restaurant_id);
+			if (currentCount >= limits.employeeLimit) {
+				return fail(403, { error: limitReachedMessage(limits.tierName, limits.employeeLimit, 'employees'), limitReached: true });
+			}
 		}
 
 		const employeeCode = await generateEmployeeCode(supabase, profile.restaurant_id);

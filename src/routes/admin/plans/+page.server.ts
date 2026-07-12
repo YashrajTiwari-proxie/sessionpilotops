@@ -74,6 +74,23 @@ export const actions: Actions = {
 		return { success: true };
 	},
 
+	updateLimits: async ({ request, locals: { supabase } }) => {
+		const formData = await request.formData();
+		const id = String(formData.get('id') ?? '');
+		const branchLimitRaw = String(formData.get('branchLimit') ?? '').trim();
+		const employeeLimitRaw = String(formData.get('employeeLimit') ?? '').trim();
+
+		const { error: updateError } = await supabase
+			.from('plan_tiers')
+			.update({
+				branch_limit: branchLimitRaw ? Number(branchLimitRaw) : null,
+				employee_limit: employeeLimitRaw ? Number(employeeLimitRaw) : null
+			})
+			.eq('id', id);
+		if (updateError) return fail(400, { error: updateError.message });
+		return { success: true, savedLimitsFor: id };
+	},
+
 	deleteTier: async ({ request, locals: { supabase } }) => {
 		const formData = await request.formData();
 		const id = String(formData.get('id') ?? '');

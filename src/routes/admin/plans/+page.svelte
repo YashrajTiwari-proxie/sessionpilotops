@@ -81,6 +81,19 @@
 				{/if}
 			</div>
 			<div class="card-body" style="padding: 6px 14px 14px;">
+				<form method="POST" action="?/updateLimits" use:enhance style="display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
+					<input type="hidden" name="id" value={tier.id} />
+					<div class="field" style="flex: 1; min-width: 160px; margin-top: 0;">
+						<label class="field-label" for={`branchLimit-${tier.id}`}>Branch limit</label>
+						<input class="field-input" type="number" min="1" id={`branchLimit-${tier.id}`} name="branchLimit" value={tier.branch_limit ?? ''} placeholder="Unlimited" />
+					</div>
+					<div class="field" style="flex: 1; min-width: 160px; margin-top: 0;">
+						<label class="field-label" for={`employeeLimit-${tier.id}`}>Employee limit</label>
+						<input class="field-input" type="number" min="1" id={`employeeLimit-${tier.id}`} name="employeeLimit" value={tier.employee_limit ?? ''} placeholder="Unlimited" />
+					</div>
+					<button class="btn btn-ghost" type="submit" style="align-self: flex-end;">Save limits</button>
+					{#if form?.savedLimitsFor === tier.id}<span class="field-hint save-ok" style="align-self: center;">Saved.</span>{/if}
+				</form>
 				<form method="POST" action="?/updateFeatures" use:enhance>
 					<input type="hidden" name="tierId" value={tier.id} />
 					<div class="feature-list">
