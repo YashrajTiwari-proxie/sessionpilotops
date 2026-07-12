@@ -39,17 +39,11 @@ const HRF_SWEDEN: ContractTypeDef = {
 	label: 'HRF Sweden (Hotel & Restaurant)',
 	footerText:
 		'Anställningen gäller i övrigt kollektivavtal för hotell- och restaurangpersonal träffat mellan VISITA och Hotell- och restaurangfacket (HRF)',
+	// Företag (company) fields are intentionally NOT part of this per-employee
+	// schema - they're one-time restaurant-level data (see `restaurants` table:
+	// name/phone/address/org_number), pulled in automatically at generation
+	// time rather than re-entered for every employee.
 	sections: [
-		{
-			heading: 'Företag',
-			fields: [
-				{ key: 'foretag_namn', label: 'Namn', type: 'text', placeholder: 'Företagsnamn' },
-				{ key: 'foretag_telefon', label: 'Telefon', type: 'text', placeholder: '0XX XXX XXX' },
-				{ key: 'foretag_adress', label: 'Adress', type: 'text', placeholder: 'Gatuadress, postnummer och ort' },
-				{ key: 'foretag_orgnr', label: 'Organisationsnummer', type: 'text', placeholder: 'XXXXXX-XXXX' },
-				{ key: 'foretag_arbetsplats', label: 'Arbetsplats', type: 'text', placeholder: 'Namn på arbetsplatsen' }
-			]
-		},
 		{
 			heading: 'Personuppgifter',
 			fields: [

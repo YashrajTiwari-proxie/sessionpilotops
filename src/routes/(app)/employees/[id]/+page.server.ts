@@ -57,13 +57,26 @@ export const load: PageServerLoad = async ({ params, locals: { supabase }, paren
 	let contractProfile = null;
 	let contracts: Array<Record<string, unknown>> = [];
 	let driftDetected = false;
+	let businessInfo: { name: string | null; phone: string | null; address: string | null; org_number: string | null } | null = null;
+	let businessInfoComplete = false;
 	if (featureFlags?.contract_maker) {
-		const [contractProfileRes, contractsRes] = await Promise.all([
+		const [contractProfileRes, contractsRes, restaurantRes] = await Promise.all([
 			supabase.from('employee_contract_profiles').select('*').eq('profile_id', params.id).maybeSingle(),
-			supabase.from('employee_contracts').select('*').eq('profile_id', params.id).order('version', { ascending: false })
+			supabase.from('employee_contracts').select('*').eq('profile_id', params.id).order('version', { ascending: false }),
+			supabase.from('restaurants').select('name, phone, address, org_number, kvk_number, country').eq('id', employee.restaurant_id ?? '').maybeSingle()
 		]);
 		contractProfile = contractProfileRes.data ?? null;
 		contracts = contractsRes.data ?? [];
+
+		const restaurant = restaurantRes.data;
+		const orgNumber = restaurant?.country === 'NL' ? restaurant?.kvk_number : restaurant?.org_number;
+		businessInfo = {
+			name: restaurant?.name ?? null,
+			phone: restaurant?.phone ?? null,
+			address: restaurant?.address ?? null,
+			org_number: orgNumber ?? null
+		};
+		businessInfoComplete = !!(businessInfo.name && businessInfo.phone && businessInfo.address && businessInfo.org_number);
 
 		const activeContract = contracts.find((c) => c.status === 'active');
 		if (contractProfile && activeContract) {
@@ -71,8 +84,12 @@ export const load: PageServerLoad = async ({ params, locals: { supabase }, paren
 			if (contractType) {
 				const fields = allFields(contractType);
 				const live = canonicalizeContractData(contractProfile.data as Record<string, unknown>, fields);
-				const snapshot = canonicalizeContractData(activeContract.data_snapshot as Record<string, unknown>, fields);
-				driftDetected = JSON.stringify(live) !== JSON.stringify(snapshot);
+				const snapshotData = activeContract.data_snapshot as Record<string, unknown>;
+				const snapshot = canonicalizeContractData(snapshotData, fields);
+				const liveBusinessSnapshot = { ...businessInfo, arbetsplats: employee.branches?.name ?? null };
+				const snapshotBusiness = (snapshotData?._business as typeof liveBusinessSnapshot) ?? null;
+				driftDetected =
+					JSON.stringify(live) !== JSON.stringify(snapshot) || JSON.stringify(liveBusinessSnapshot) !== JSON.stringify(snapshotBusiness);
 			}
 		}
 	}
@@ -86,6 +103,9 @@ export const load: PageServerLoad = async ({ params, locals: { supabase }, paren
 		contractProfile,
 		contracts,
 		driftDetected,
+		businessInfo,
+		businessInfoComplete,
+		isOwner: viewer?.role === 'owner',
 		contractTypeOptions: CONTRACT_TYPES.map((t) => ({ value: t.key, label: t.label })),
 		employeeJobRoles,
 		allJobRoles: allJobRolesRes.data ?? []
@@ -233,7 +253,7 @@ export const actions: Actions = {
 			return fail(403, { error: 'Only managers can generate contracts.' });
 		}
 
-		const { data: employee } = await supabase.from('profiles').select('restaurant_id').eq('id', params.id).single();
+		const { data: employee } = await supabase.from('profiles').select('restaurant_id, branches(name)').eq('id', params.id).single();
 		if (!employee?.restaurant_id) {
 			return fail(400, { error: 'No restaurant found for this employee.' });
 		}
@@ -246,6 +266,25 @@ export const actions: Actions = {
 		if (!contractProfile) {
 			return fail(400, { error: 'Save contract details before generating a document.' });
 		}
+
+		const { data: restaurant } = await supabase
+			.from('restaurants')
+			.select('name, phone, address, org_number, kvk_number, country')
+			.eq('id', employee.restaurant_id)
+			.single();
+		const orgNumber = restaurant?.country === 'NL' ? restaurant?.kvk_number : restaurant?.org_number;
+		if (!restaurant?.name || !restaurant?.phone || !restaurant?.address || !orgNumber) {
+			return fail(400, { error: 'Fill in business info (name, phone, address, org number) before generating a contract.' });
+		}
+
+		const branch = Array.isArray(employee.branches) ? employee.branches[0] : employee.branches;
+		const business = {
+			namn: restaurant.name,
+			telefon: restaurant.phone,
+			adress: restaurant.address,
+			orgnr: orgNumber,
+			arbetsplats: branch?.name ?? restaurant.name
+		};
 
 		const { data: existing } = await supabase
 			.from('employee_contracts')
@@ -264,10 +303,41 @@ export const actions: Actions = {
 			agreement_type: contractProfile.agreement_type,
 			version: nextVersion,
 			status: 'active',
-			data_snapshot: contractProfile.data,
+			data_snapshot: { ...(contractProfile.data as Record<string, unknown>), _business: business },
 			generated_by: viewer.id
 		});
 		if (insertError) return fail(400, { error: insertError.message });
 		return { success: true, contractGenerated: true };
+	},
+
+	saveBusinessInfo: async ({ request, params, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || viewer.role !== 'owner') {
+			return fail(403, { error: 'Only the restaurant owner can edit business info.' });
+		}
+
+		const { data: employee } = await supabase.from('profiles').select('restaurant_id').eq('id', params.id).single();
+		if (!employee?.restaurant_id) {
+			return fail(400, { error: 'No restaurant found for this employee.' });
+		}
+
+		const { data: restaurant } = await supabase.from('restaurants').select('country').eq('id', employee.restaurant_id).single();
+
+		const formData = await request.formData();
+		const name = String(formData.get('businessName') ?? '').trim();
+		const phone = String(formData.get('businessPhone') ?? '').trim();
+		const address = String(formData.get('businessAddress') ?? '').trim();
+		const orgNumber = String(formData.get('businessOrgNumber') ?? '').trim();
+
+		const update: Record<string, string> = { name, phone, address };
+		if (restaurant?.country === 'NL') {
+			update.kvk_number = orgNumber;
+		} else {
+			update.org_number = orgNumber;
+		}
+
+		const { error: updateError } = await supabase.from('restaurants').update(update).eq('id', employee.restaurant_id);
+		if (updateError) return fail(400, { error: updateError.message });
+		return { success: true, businessInfoSaved: true };
 	}
 };

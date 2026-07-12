@@ -2,8 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
 import { loadOwnProfile } from '$lib/server/profile';
-import { getContractType } from '$lib/contractTypes';
-import { renderEmployeeContractPdf } from '$lib/server/employeeContractPdf';
+import { renderEmployeeContractPdf, type EmployeeContractBusinessInfo } from '$lib/server/employeeContractPdf';
 
 export const GET: RequestHandler = async ({ params, locals: { supabase, user } }) => {
 	const viewer = await loadOwnProfile(supabase, user);
@@ -12,7 +11,7 @@ export const GET: RequestHandler = async ({ params, locals: { supabase, user } }
 	const admin = getSupabaseAdmin();
 	const { data: contract } = await admin
 		.from('employee_contracts')
-		.select('*, profiles!employee_contracts_profile_id_fkey(full_name), restaurants(name)')
+		.select('*')
 		.eq('id', params.contractId)
 		.eq('profile_id', params.id)
 		.single();
@@ -24,18 +23,17 @@ export const GET: RequestHandler = async ({ params, locals: { supabase, user } }
 		error(403, 'Not authorized to view this contract.');
 	}
 
-	const contractType = getContractType(contract.agreement_type);
-	if (!contractType) error(400, 'Unknown agreement type.');
+	const snapshot = { ...(contract.data_snapshot as Record<string, unknown>) };
+	const business = (snapshot._business as EmployeeContractBusinessInfo) ?? {
+		namn: '',
+		telefon: '',
+		adress: '',
+		orgnr: '',
+		arbetsplats: ''
+	};
+	delete snapshot._business;
 
-	const employeeName = Array.isArray(contract.profiles) ? contract.profiles[0]?.full_name : contract.profiles?.full_name;
-	const companyName = Array.isArray(contract.restaurants) ? contract.restaurants[0]?.name : contract.restaurants?.name;
-
-	const pdf = await renderEmployeeContractPdf(contract.data_snapshot ?? {}, contractType, {
-		employeeName: employeeName ?? 'Employee',
-		companyName: companyName ?? '',
-		version: contract.version,
-		generatedAt: new Date(contract.generated_at).toLocaleDateString()
-	});
+	const pdf = await renderEmployeeContractPdf(contract.agreement_type, snapshot, business);
 
 	return new Response(new Uint8Array(pdf), {
 		headers: {

@@ -111,6 +111,36 @@
 	<div class="card" style="margin-bottom: 20px;">
 		<div class="card-header"><span class="card-title">Contract</span></div>
 		<div class="card-body">
+			{#if !data.businessInfoComplete}
+				<div style="margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
+					<p class="section-label" style="margin-bottom: 6px;">Business info</p>
+					<p class="field-hint" style="margin-bottom: 10px;">Entered once and reused automatically for every employee's contract.</p>
+					{#if data.isOwner}
+						<form method="POST" action="?/saveBusinessInfo" use:enhance style="display: flex; gap: 12px; flex-wrap: wrap;">
+							<div class="field" style="flex: 1; min-width: 160px;">
+								<label class="field-label" for="businessName">Name</label>
+								<input class="field-input" id="businessName" name="businessName" type="text" value={data.businessInfo?.name ?? ''} required />
+							</div>
+							<div class="field" style="flex: 1; min-width: 160px;">
+								<label class="field-label" for="businessPhone">Phone</label>
+								<input class="field-input" id="businessPhone" name="businessPhone" type="text" value={data.businessInfo?.phone ?? ''} required />
+							</div>
+							<div class="field" style="flex: 2; min-width: 220px;">
+								<label class="field-label" for="businessAddress">Address</label>
+								<input class="field-input" id="businessAddress" name="businessAddress" type="text" value={data.businessInfo?.address ?? ''} required />
+							</div>
+							<div class="field" style="flex: 1; min-width: 160px;">
+								<label class="field-label" for="businessOrgNumber">Org number</label>
+								<input class="field-input" id="businessOrgNumber" name="businessOrgNumber" type="text" value={data.businessInfo?.org_number ?? ''} required />
+							</div>
+							<button class="btn btn-primary" type="submit" style="align-self: flex-end;">Save business info</button>
+						</form>
+					{:else}
+						<p class="field-error">Ask the restaurant owner to fill in business info before contracts can be generated.</p>
+					{/if}
+				</div>
+			{/if}
+
 			{#if !data.contractProfile}
 				<form method="POST" action="?/saveContractDetails" use:enhance style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
 					<div class="field" style="flex: 1; min-width: 200px;">
@@ -172,9 +202,10 @@
 					</form>
 
 					<form method="POST" action="?/generateEmployeeContract" use:enhance style="margin-top: 16px;">
-						<button class="btn btn-primary" type="submit">
+						<button class="btn btn-primary" type="submit" disabled={!data.businessInfoComplete}>
 							{data.contracts.length === 0 ? 'Generate contract' : data.driftDetected ? 'Generate updated contract' : 'Regenerate contract'}
 						</button>
+						{#if !data.businessInfoComplete}<span class="field-hint" style="margin-left: 8px;">Fill in business info above first.</span>{/if}
 					</form>
 
 					{#if data.contracts.length > 0}
