@@ -84,6 +84,10 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 		monthStart,
 		mapBranches,
 		branchesWithoutLocation,
-		activeBranchCount: mapBranches.filter((b) => b.isActive).length
+		activeBranchCount: mapBranches.filter((b) => b.isActive).length,
+		mapDebug: {
+			totalBranchesFound: allBranches.length,
+			branchesQueryError: branchesRes.error?.message ?? null
+		}
 	};
 };

@@ -77,9 +77,18 @@
 		<span class="legend-item"><span class="legend-dot locked"></span> Suspended</span>
 	</div>
 </div>
+{#if data.mapDebug.branchesQueryError}
+	<p class="field-error" style="margin-bottom: 14px;">
+		Could not load branches: {data.mapDebug.branchesQueryError}
+	</p>
+{/if}
 {#if data.mapBranches.length === 0}
 	<div class="card" style="min-height: 120px; position: relative; margin-bottom: 20px;">
-		<EmptyState message="No branch locations set yet. Owners can set a branch's location from Restaurant & Branches." />
+		<EmptyState
+			message={data.mapDebug.totalBranchesFound === 0
+				? 'No branches found at all across any restaurant - either none exist yet, or this admin account cannot see them.'
+				: `Found ${data.mapDebug.totalBranchesFound} branch(es), but none have a location set yet. Owners can set a branch's location from Restaurant & Branches.`}
+		/>
 	</div>
 {:else}
 	<div style="margin-bottom: 20px;">
