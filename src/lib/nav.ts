@@ -76,6 +76,14 @@ export const NAV_ITEMS: NavItem[] = [
 		featureKey: 'inventory'
 	},
 	{
+		href: '/inventory/requests',
+		label: 'Item Requests',
+		icon: '<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/>',
+		roles: ALL_ROLES,
+		group: 'Operations',
+		featureKey: 'inventory'
+	},
+	{
 		href: '/incidents',
 		label: 'Incidents',
 		icon: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',

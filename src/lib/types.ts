@@ -520,6 +520,25 @@ export interface ShiftRequest {
 	created_at: string;
 }
 
+export type InventoryRequestReason = 'missing' | 'wasted' | 'other';
+export type InventoryRequestStatus = 'pending' | 'completed';
+
+export interface InventoryRequest {
+	id: string;
+	restaurant_id: string;
+	branch_id: string | null;
+	item_name: string;
+	quantity: number;
+	unit: string;
+	reason: InventoryRequestReason;
+	note: string | null;
+	status: InventoryRequestStatus;
+	requested_by: string;
+	requested_at: string;
+	completed_by: string | null;
+	completed_at: string | null;
+}
+
 export interface BranchHours {
 	branch_id: string;
 	day_of_week: number;
