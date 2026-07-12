@@ -10,23 +10,38 @@ export const load: PageServerLoad = async ({ locals: { supabase } }) => {
 	const activeSince = new Date(Date.now() - 2 * 60 * 1000).toISOString();
 	const kioskActiveCutoff = Date.now() - 45 * 1000;
 
-	const [restaurantsRes, invoicesRes, branchesRes, attendanceRes, activeProfilesRes] = await Promise.all([
+	// Core branch/location data - required columns that have existed since the very first schema,
+	// kept in its own query so it can never be taken down by an unapplied later migration.
+	const [restaurantsRes, invoicesRes, branchesRes, attendanceRes] = await Promise.all([
 		supabase.from('restaurants').select('id, name, is_locked, archived_at, plan_price_amount, billing_frequency').order('created_at'),
 		supabase.from('invoices').select('id, restaurant_id, amount, currency, status, period_start'),
-		supabase.from('branches').select('id, name, restaurant_id, gps_lat, gps_lng, kiosk_last_seen_at, restaurants(name, is_locked)'),
-		supabase.from('attendance').select('branch_id').is('clock_out', null),
-		supabase.from('profiles').select('branch_id').gte('last_seen_at', activeSince)
+		supabase.from('branches').select('id, name, restaurant_id, gps_lat, gps_lng, restaurants(name, is_locked)'),
+		supabase.from('attendance').select('branch_id').is('clock_out', null)
 	]);
+
+	if (branchesRes.error) console.error('[admin dashboard] branches query failed:', branchesRes.error.message);
+
+	// Live-activity signals depend on migration 0038 (profiles.last_seen_at, branches.kiosk_last_seen_at) -
+	// queried separately and tolerant of failure so a not-yet-applied migration only loses the "active now"
+	// blink, not the map/pins themselves.
+	const [activeProfilesRes, kioskRes] = await Promise.all([
+		supabase.from('profiles').select('branch_id').gte('last_seen_at', activeSince),
+		supabase.from('branches').select('id, kiosk_last_seen_at')
+	]);
+	if (activeProfilesRes.error) console.error('[admin dashboard] presence query failed (has migration 0038 been applied?):', activeProfilesRes.error.message);
+	if (kioskRes.error) console.error('[admin dashboard] kiosk heartbeat query failed (has migration 0038 been applied?):', kioskRes.error.message);
 
 	const allBranches = branchesRes.data ?? [];
 	const activeAttendanceBranchIds = new Set((attendanceRes.data ?? []).map((a) => a.branch_id));
 	const activeAppBranchIds = new Set((activeProfilesRes.data ?? []).map((p) => p.branch_id).filter(Boolean));
+	const kioskLastSeenByBranch = new Map((kioskRes.data ?? []).map((b) => [b.id, b.kiosk_last_seen_at]));
 
 	const mapBranches = allBranches
 		.filter((b): b is typeof b & { gps_lat: number; gps_lng: number } => b.gps_lat != null && b.gps_lng != null)
 		.map((b) => {
 			const restaurant = Array.isArray(b.restaurants) ? b.restaurants[0] : b.restaurants;
-			const kioskActive = b.kiosk_last_seen_at ? new Date(b.kiosk_last_seen_at).getTime() > kioskActiveCutoff : false;
+			const kioskLastSeenAt = kioskLastSeenByBranch.get(b.id);
+			const kioskActive = kioskLastSeenAt ? new Date(kioskLastSeenAt).getTime() > kioskActiveCutoff : false;
 			return {
 				id: b.id,
 				name: b.name,
