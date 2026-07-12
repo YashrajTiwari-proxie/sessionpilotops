@@ -31,10 +31,16 @@ export const actions: Actions = {
 		const ownerFullName = String(formData.get('ownerFullName') ?? '').trim();
 		const ownerEmail = String(formData.get('ownerEmail') ?? '').trim().toLowerCase();
 
+		const branchNames = formData.getAll('branchName').map((v) => String(v).trim());
+		const branchAddresses = formData.getAll('branchAddress').map((v) => String(v).trim());
+		const branches = branchNames
+			.map((name, i) => ({ name, address: branchAddresses[i] ?? '' }))
+			.filter((b) => b.name.length > 0);
+
 		const values = {
 			displayName, legalName, country, orgNumber, kvkNumber, address, googleMapsUrl, currency, timeFormat,
 			planPriceAmount, planPricePeriod, billingFrequency, commitmentMode, commitmentMonths,
-			commitmentStartDate, ownerFullName, ownerEmail
+			commitmentStartDate, ownerFullName, ownerEmail, branches
 		};
 
 		if (!displayName || !legalName || !ownerFullName || !ownerEmail) {
@@ -127,12 +133,21 @@ export const actions: Actions = {
 			note: 'Initial plan at onboarding'
 		});
 
+		let branchWarning: string | null = null;
+		if (branches.length > 0) {
+			const { error: branchError } = await admin.from('branches').insert(
+				branches.map((b) => ({ restaurant_id: restaurant.id, name: b.name, address: b.address || null }))
+			);
+			if (branchError) branchWarning = `Restaurant created, but the branches could not be added automatically (${branchError.message}). Add them from Restaurant & Branches instead.`;
+		}
+
 		return {
 			success: true as const,
 			restaurantId: restaurant.id as string,
 			restaurantName: displayName,
 			ownerEmail,
-			tempPassword
+			tempPassword,
+			branchWarning
 		};
 	}
 };

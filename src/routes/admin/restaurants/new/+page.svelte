@@ -9,6 +9,15 @@
 	let commitmentMode = $state(form?.values?.commitmentMode ?? 'none');
 	let submitting = $state(false);
 	let copied = $state(false);
+	let branchRows = $state<{ name: string; address: string }[]>(form?.values?.branches ?? []);
+
+	function addBranchRow() {
+		branchRows = [...branchRows, { name: '', address: '' }];
+	}
+
+	function removeBranchRow(index: number) {
+		branchRows = branchRows.filter((_, i) => i !== index);
+	}
 
 	function onCountryChange(next: string) {
 		country = next;
@@ -57,6 +66,7 @@
 				<code class="cred-value">{form.tempPassword}</code>
 				<button class="btn btn-ghost" type="button" onclick={() => copyPassword(form.tempPassword)}>{copied ? 'Copied ✓' : 'Copy'}</button>
 			</div>
+			{#if form.branchWarning}<p class="field-error" style="margin-top: 10px;">{form.branchWarning}</p>{/if}
 			<a class="btn btn-primary" style="margin-top: 16px;" href={`/admin/restaurants/${form.restaurantId}`}>
 				Open {form.restaurantName}
 				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7" /></svg>
@@ -195,6 +205,34 @@
 				<p class="field-hint" style="margin-top: 10px;">
 					A login is created immediately with a generated password shown once on the next screen - no email is sent.
 				</p>
+			</div>
+		</div>
+
+		<div class="card" style="margin-bottom: 14px;">
+			<div class="card-header"><div style="display: flex; align-items: center; gap: 8px;"><span class="step-badge">4</span><span class="card-title">Branches (optional)</span></div></div>
+			<div class="card-body">
+				<p class="field-hint" style="margin-bottom: 10px;">
+					If the owner already mentioned their locations, add them now so every branch shows up right away - otherwise
+					they can add branches themselves later from Restaurant &amp; Branches.
+				</p>
+				{#each branchRows as row, i (i)}
+					<div style="display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-end;">
+						<div class="field" style="flex: 1; margin-top: 0;">
+							<label class="field-label" for={`branchName-${i}`}>Branch name</label>
+							<input class="field-input" id={`branchName-${i}`} name="branchName" placeholder="e.g. Downtown" required bind:value={row.name} />
+						</div>
+						<div class="field" style="flex: 1; margin-top: 0;">
+							<label class="field-label" for={`branchAddress-${i}`}>Address (optional)</label>
+							<input class="field-input" id={`branchAddress-${i}`} name="branchAddress" bind:value={row.address} />
+						</div>
+						<button class="btn btn-ghost icon-btn" type="button" onclick={() => removeBranchRow(i)} title="Remove branch" aria-label="Remove branch">
+							<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z" />
+							</svg>
+						</button>
+					</div>
+				{/each}
+				<button class="btn btn-ghost" type="button" onclick={addBranchRow}>+ Add a branch</button>
 			</div>
 		</div>
 
