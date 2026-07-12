@@ -59,6 +59,17 @@
 <div class="shell">
 	<header class="header">
 		<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
+		<div class="header-user">
+			<a href="/you" class="header-avatar" title={data.profile?.full_name ?? data.user?.email ?? 'Account'}>{initials}</a>
+			<form method="POST" action="/logout">
+				<button class="btn btn-ghost icon-btn" title="Log out" type="submit">
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+						<path d="M16 17l5-5-5-5M21 12H9" />
+					</svg>
+				</button>
+			</form>
+		</div>
 	</header>
 
 	<div class="body">
@@ -106,6 +117,7 @@
 		flex: 0 0 auto;
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		padding: 0 16px;
 		background: var(--surface);
 		border-bottom: 1px solid var(--border);
@@ -117,6 +129,27 @@
 	.header-logo {
 		height: 18px;
 		width: auto;
+	}
+
+	.header-user {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.header-avatar {
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		background: var(--muted-2);
+		color: var(--surface);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 10px;
+		font-weight: 700;
+		text-decoration: none;
+		flex: 0 0 auto;
 	}
 
 	.body {
@@ -257,6 +290,10 @@
 
 	@media (max-width: 768px) {
 		.sidebar {
+			display: none;
+		}
+
+		.header-user {
 			display: none;
 		}
 
