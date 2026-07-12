@@ -2,23 +2,20 @@
 	import { enhance } from '$app/forms';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import { currencySymbol, formatCurrency } from '$lib/currency';
+	import InventorySubnav from './InventorySubnav.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	let currency = $derived(data.restaurant?.currency ?? 'SEK');
 
 	const CATEGORIES = ['ingredient', 'packaging', 'consumable', 'chemical'];
-	const REASON_LABELS: Record<string, string> = { missing: 'Missing', wasted: 'Wasted', other: 'Other' };
-
 	let showAddItem = $state(false);
-	let showLogWaste = $state(false);
+	let editingThreshold = $state<string | null>(null);
 
-	let pendingRequestCount = $derived(data.requests.filter((r: any) => r.status === 'pending').length);
+	let lowStockItems = $derived(data.items.filter((i: any) => i.current_stock <= i.min_stock));
 </script>
 
 <svelte:head>
-	<title>Inventory & Waste - SessionPilot OPS</title>
+	<title>Inventory - SessionPilot OPS</title>
 </svelte:head>
 
 <div class="page-header">
@@ -26,112 +23,41 @@
 		<h1 class="page-title">Inventory & Waste</h1>
 		{#if data.canManageItems}
 			<p class="page-sub">
-				Add your items below and set a threshold for each - if stock drops below it, you'll see an alert on your dashboard.
-				Team members can flag anything missing or wasted right from this page.
+				Add your items below and set a threshold for each - once stock drops to or below it, it's flagged here and on your
+				dashboard. Team members can request anything missing or wasted from the Requests tab.
 			</p>
 		{:else}
-			<p class="page-sub">Flag an item that's missing or has run out, and check on requests you've already made.</p>
+			<p class="page-sub">See what's in stock, or head to the Requests tab to flag something missing or wasted.</p>
 		{/if}
 	</div>
-	<div style="display: flex; gap: 8px;">
-		{#if data.canManage}
-			<button class="btn btn-ghost" onclick={() => (showLogWaste = true)}>+ Log waste</button>
-		{/if}
-		{#if data.canManageItems}
-			<button class="btn btn-primary" onclick={() => (showAddItem = true)}>+ Add inventory item</button>
-		{/if}
-	</div>
+	{#if data.canManageItems}
+		<button class="btn btn-primary" onclick={() => (showAddItem = true)}>+ Add inventory item</button>
+	{/if}
 </div>
+
+<InventorySubnav pendingRequests={data.pendingRequests} showWaste={data.canManage} />
 
 {#if form?.error}
 	<p class="field-error" style="margin-bottom: 14px;">{form.error}</p>
 {/if}
 
-<p class="section-label" style="margin-bottom: 8px;">Item Requests · {pendingRequestCount} pending</p>
-<div class="card" style="margin-bottom: 20px;">
-	<div class="card-header"><span class="card-title">Request an item</span></div>
-	<div class="card-body">
-		<form
-			method="POST"
-			action="?/createRequest"
-			use:enhance={() => {
-				return async ({ update }) => {
-					await update();
-				};
-			}}
-		>
-			<div style="display: flex; gap: 12px; flex-wrap: wrap;">
-				<div class="field" style="flex: 2; min-width: 180px; margin-top: 0;">
-					<label class="field-label" for="itemName">Item</label>
-					<input class="field-input" id="itemName" name="itemName" placeholder="e.g. Tomatoes" required />
-				</div>
-				<div class="field" style="flex: 1; min-width: 100px; margin-top: 0;">
-					<label class="field-label" for="quantity">Quantity</label>
-					<input class="field-input" type="number" step="0.01" min="0.01" id="quantity" name="quantity" placeholder="5" required />
-				</div>
-				<div class="field" style="flex: 1; min-width: 120px; margin-top: 0;">
-					<label class="field-label" for="unit">Unit</label>
-					<input class="field-input" id="unit" name="unit" placeholder="kg, liter, units..." />
-				</div>
-				<div class="field" style="flex: 1; min-width: 130px; margin-top: 0;">
-					<label class="field-label" for="reason">Reason</label>
-					<select class="field-select" id="reason" name="reason">
-						<option value="missing">Missing</option>
-						<option value="wasted">Wasted</option>
-						<option value="other">Other</option>
-					</select>
-				</div>
-			</div>
-			<div class="field">
-				<label class="field-label" for="note">Note (optional)</label>
-				<input class="field-input" id="note" name="note" placeholder="Any extra detail for your manager" />
-			</div>
-			<button class="btn btn-primary" style="margin-top: 12px;" type="submit">Submit request</button>
-		</form>
+<div class="stat-row" style="margin-bottom: 20px;">
+	<div class="stat-tile">
+		<span class="stat-label">Total Items</span>
+		<span class="stat-number">{data.items.length}</span>
+	</div>
+	<div class="stat-tile">
+		<span class="stat-label">Low Stock</span>
+		<span class="stat-number" class:alert={data.lowStockCount > 0}>{data.lowStockCount}</span>
+		<span class="stat-caption">at or below threshold</span>
+	</div>
+	<div class="stat-tile">
+		<span class="stat-label">Out of Stock</span>
+		<span class="stat-number" class:alert={data.outOfStockCount > 0}>{data.outOfStockCount}</span>
 	</div>
 </div>
 
-{#if data.requests.length === 0}
-	<div class="card" style="min-height: 90px; position: relative; margin-bottom: 20px;">
-		<EmptyState message="No item requests yet." />
-	</div>
-{:else}
-	<div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px;">
-		{#each data.requests as req (req.id)}
-			<div class="card">
-				<div class="card-body">
-					<div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center;">
-						<div style="min-width: 0; flex: 1;">
-							<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-								<span class="row-title">{req.item_name}</span>
-								<span class="badge muted">{req.quantity} {req.unit}</span>
-								<span class="badge {req.reason === 'wasted' ? 'danger' : 'muted'}">{REASON_LABELS[req.reason] ?? req.reason}</span>
-								<span class="badge {req.status === 'completed' ? 'success' : 'danger'}">{req.status === 'completed' ? 'Completed' : 'Pending'}</span>
-							</div>
-							{#if req.note}
-								<p style="font-size: 13px; color: var(--text-2); margin-top: 8px;">{req.note}</p>
-							{/if}
-							<p class="row-meta" style="margin-top: 8px;">
-								Requested by {req.requester?.full_name ?? 'Employee'} · {new Date(req.requested_at).toLocaleString()}
-								{#if req.status === 'completed' && req.completed_at}
-									· completed by {req.completer?.full_name ?? 'Manager'} on {new Date(req.completed_at).toLocaleString()}
-								{/if}
-							</p>
-						</div>
-						{#if data.canManageItems && req.status === 'pending'}
-							<form method="POST" action="?/markCompleted" use:enhance>
-								<input type="hidden" name="id" value={req.id} />
-								<button class="btn btn-ghost" type="submit">Mark completed</button>
-							</form>
-						{/if}
-					</div>
-				</div>
-			</div>
-		{/each}
-	</div>
-{/if}
-
-{#if data.canManage}
+{#if data.canManageItems}
 	<Modal open={showAddItem} title="New Inventory Item" onClose={() => (showAddItem = false)}>
 		<form
 			method="POST"
@@ -169,11 +95,11 @@
 			<div style="display: flex; gap: 10px;">
 				<div class="field" style="flex: 1;">
 					<label class="field-label" for="currentStock">Current stock</label>
-					<input class="field-input" type="number" step="0.1" id="currentStock" name="currentStock" value="0" />
+					<input class="field-input" type="number" step="1" min="0" id="currentStock" name="currentStock" value="0" />
 				</div>
 				<div class="field" style="flex: 1;">
 					<label class="field-label" for="minStock">Threshold (min stock)</label>
-					<input class="field-input" type="number" step="0.1" id="minStock" name="minStock" value="0" />
+					<input class="field-input" type="number" step="1" min="0" id="minStock" name="minStock" value="0" />
 				</div>
 				<div class="field" style="flex: 1;">
 					<label class="field-label" for="unit">Unit</label>
@@ -193,132 +119,189 @@
 			<button class="btn btn-primary" style="margin-top: 10px;" type="submit">Add item</button>
 		</form>
 	</Modal>
-
-	<p class="section-label" style="margin-bottom: 8px;">Stock</p>
-	{#if data.items.length === 0}
-		<div class="card" style="min-height: 90px; position: relative; margin-bottom: 20px;">
-			<EmptyState
-				message={data.canManageItems
-					? "No inventory items yet. Add your first item and set a threshold - you'll get an alert on the dashboard when stock drops below it."
-					: 'No inventory items yet.'}
-			/>
-		</div>
-	{:else}
-		<div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px;">
-			{#each data.items as item (item.id)}
-				<div class="card">
-					<div class="card-body" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-						<div>
-							<p style="font-size: 13px; font-weight: 500;">{item.name}</p>
-							<p style="font-size: 11px; color: var(--muted);">
-								{item.category} · {item.current_stock} {item.unit}
-								{#if item.expiry_date} · expires {item.expiry_date}{/if}
-							</p>
-						</div>
-						<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-							{#if item.current_stock <= item.min_stock}
-								<span class="badge {item.current_stock === 0 ? 'danger' : 'muted'}">{item.current_stock === 0 ? 'Out of stock' : 'Low stock'}</span>
-							{/if}
-							{#if data.canManageItems}
-								<form method="POST" action="?/updateThreshold" use:enhance style="display: flex; gap: 4px; align-items: center;">
-									<input type="hidden" name="itemId" value={item.id} />
-									<label class="field-label" style="margin: 0; font-size: 11px;" for={`threshold-${item.id}`}>Threshold</label>
-									<input class="field-input" style="width: 64px;" type="number" step="0.1" min="0" id={`threshold-${item.id}`} name="minStock" value={item.min_stock} />
-									<button class="btn btn-ghost" type="submit" style="padding: 4px 8px; font-size: 11px;">Save</button>
-								</form>
-							{:else}
-								<span style="font-size: 11px; color: var(--muted);">min {item.min_stock}</span>
-							{/if}
-							<form method="POST" action="?/adjustStock" use:enhance style="display: flex; gap: 4px; align-items: center;">
-								<input type="hidden" name="itemId" value={item.id} />
-								<input class="field-input" style="width: 70px;" type="number" step="0.1" name="quantity" placeholder="qty" required />
-								<select class="field-select" name="type">
-									<option value="purchase">Purchase</option>
-									<option value="use">Use</option>
-									<option value="waste">Waste</option>
-									<option value="adjust">Adjust</option>
-								</select>
-								<button class="btn btn-ghost" type="submit">Apply</button>
-							</form>
-						</div>
-					</div>
-				</div>
-			{/each}
-		</div>
-	{/if}
-
-	<Modal open={showLogWaste} title="Log Waste" onClose={() => (showLogWaste = false)}>
-		<form
-			method="POST"
-			action="?/logWaste"
-			enctype="multipart/form-data"
-			use:enhance={() => {
-				return async ({ update }) => {
-					await update();
-					showLogWaste = false;
-				};
-			}}
-		>
-			<div style="display: flex; gap: 10px;">
-				<div class="field" style="flex: 1;">
-					<label class="field-label" for="wasteBranchId">Branch</label>
-					<select class="field-select" id="wasteBranchId" name="branchId" required>
-						<option value="">Select branch</option>
-						{#each data.branches as b}
-							<option value={b.id}>{b.name}</option>
-						{/each}
-					</select>
-				</div>
-				<div class="field" style="flex: 1;">
-					<label class="field-label" for="wasteItemId">Item (optional)</label>
-					<select class="field-select" id="wasteItemId" name="itemId">
-						<option value="">General</option>
-						{#each data.items as item}
-							<option value={item.id}>{item.name}</option>
-						{/each}
-					</select>
-				</div>
-			</div>
-			<div class="field">
-				<label class="field-label" for="reason">Reason</label>
-				<input class="field-input" id="reason" name="reason" placeholder="e.g. Spoiled, overproduction" required />
-			</div>
-			<div style="display: flex; gap: 10px;">
-				<div class="field" style="flex: 1;">
-					<label class="field-label" for="weightKg">Weight (kg)</label>
-					<input class="field-input" type="number" step="0.1" id="weightKg" name="weightKg" />
-				</div>
-				<div class="field" style="flex: 1;">
-					<label class="field-label" for="cost">Cost ({currencySymbol(currency)})</label>
-					<input class="field-input" type="number" step="0.01" id="cost" name="cost" />
-				</div>
-			</div>
-			<div class="field">
-				<label class="field-label" for="photo">Photo</label>
-				<input type="file" id="photo" name="photo" accept="image/*" />
-			</div>
-			<button class="btn btn-primary" style="margin-top: 10px;" type="submit">Log waste</button>
-		</form>
-	</Modal>
-
-	<p class="section-label" style="margin-bottom: 8px;">Recent Waste</p>
-	{#if data.wasteLogs.length === 0}
-		<div class="card" style="min-height: 90px; position: relative;">
-			<EmptyState message="No waste logged yet." />
-		</div>
-	{:else}
-		<div style="display: flex; flex-direction: column; gap: 6px;">
-			{#each data.wasteLogs as w (w.id)}
-				<div class="card">
-					<div class="card-body">
-						<p style="font-size: 13px; font-weight: 500;">{w.reason} {#if w.inventory_items}· {w.inventory_items.name}{/if}</p>
-						<p style="font-size: 11px; color: var(--muted);">
-							{w.weight_kg}kg{#if w.cost} · {formatCurrency(w.cost, currency)}{/if} ·
-							<a href={`/employees/${w.employee_id}`} style="color: inherit;">{w.profiles?.full_name}</a> · {new Date(w.created_at).toLocaleString()}
-						</p>
-					</div>
-				</div>
-			{/each}
-		</div>
-	{/if}
 {/if}
+
+{#if data.items.length === 0}
+	<div class="card" style="min-height: 90px; position: relative;">
+		<EmptyState
+			message={data.canManageItems
+				? "No inventory items yet. Add your first item and set a threshold - you'll get an alert here and on the dashboard when stock drops below it."
+				: 'No inventory items yet.'}
+		/>
+	</div>
+{:else}
+	{#if lowStockItems.length > 0}
+		<p class="section-label" style="margin-bottom: 8px;">Needs Attention</p>
+		<div class="card" style="margin-bottom: 20px;">
+			<div class="table-wrap">
+				<table class="stock-table">
+					<thead>
+						<tr>
+							<th>Item</th>
+							<th>Stock</th>
+							<th>Threshold</th>
+							<th></th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each lowStockItems as item (item.id)}
+							<tr>
+								<td>{item.name}</td>
+								<td class="num">
+									<span class="badge {item.current_stock === 0 ? 'danger' : 'muted'}">
+										{item.current_stock} {item.unit}
+									</span>
+								</td>
+								<td class="num">{item.min_stock} {item.unit}</td>
+								<td class="num">
+									{#if data.canManage}
+										<form method="POST" action="?/adjustStock" use:enhance style="display: inline-flex; gap: 4px; align-items: center;">
+											<input type="hidden" name="itemId" value={item.id} />
+											<input type="hidden" name="type" value="purchase" />
+											<input class="field-input" style="width: 60px;" type="number" step="1" min="1" name="quantity" placeholder="qty" required />
+											<button class="btn btn-ghost" type="submit">Restock</button>
+										</form>
+									{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	{/if}
+
+	<p class="section-label" style="margin-bottom: 8px;">All Items</p>
+	<div class="card">
+		<div class="table-wrap">
+			<table class="stock-table">
+				<thead>
+					<tr>
+						<th>Item</th>
+						<th>Category</th>
+						<th>Stock</th>
+						<th>Threshold</th>
+						{#if data.canManage}<th>Adjust</th>{/if}
+					</tr>
+				</thead>
+				<tbody>
+					{#each data.items as item (item.id)}
+						<tr>
+							<td>
+								{item.name}
+								{#if item.expiry_date}<span class="row-meta" style="display: block;">expires {item.expiry_date}</span>{/if}
+							</td>
+							<td>{item.category}</td>
+							<td class="num">
+								<span class="badge {item.current_stock === 0 ? 'danger' : item.current_stock <= item.min_stock ? 'muted' : 'success'}">
+									{item.current_stock} {item.unit}
+								</span>
+							</td>
+							<td class="num">
+								{#if editingThreshold === item.id}
+									<form
+										method="POST"
+										action="?/updateThreshold"
+										use:enhance={() => {
+											return async ({ update }) => {
+												await update();
+												editingThreshold = null;
+											};
+										}}
+										style="display: inline-flex; gap: 4px; align-items: center;"
+									>
+										<input type="hidden" name="itemId" value={item.id} />
+										<input class="field-input" style="width: 64px;" type="number" step="1" min="0" name="minStock" value={item.min_stock} required />
+										<button class="btn btn-primary" type="submit" style="padding: 4px 8px; font-size: 11px;">Save</button>
+										<button class="btn btn-ghost" type="button" style="padding: 4px 8px; font-size: 11px;" onclick={() => (editingThreshold = null)}>Cancel</button>
+									</form>
+								{:else}
+									{item.min_stock} {item.unit}
+									{#if data.canManageItems}
+										<button class="icon-btn" title="Edit threshold" onclick={() => (editingThreshold = item.id)}>
+											<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+												<path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+											</svg>
+										</button>
+									{/if}
+								{/if}
+							</td>
+							{#if data.canManage}
+								<td class="num">
+									<form method="POST" action="?/adjustStock" use:enhance style="display: inline-flex; gap: 4px; align-items: center;">
+										<input type="hidden" name="itemId" value={item.id} />
+										<input class="field-input" style="width: 56px;" type="number" step="1" min="1" name="quantity" placeholder="qty" required />
+										<select class="field-select" name="type" style="width: auto;">
+											<option value="purchase">Purchase</option>
+											<option value="use">Use</option>
+											<option value="waste">Waste</option>
+											<option value="adjust">Adjust</option>
+										</select>
+										<button class="btn btn-ghost" type="submit">Apply</button>
+									</form>
+								</td>
+							{/if}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.table-wrap {
+		overflow-x: auto;
+	}
+
+	.stock-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 13px;
+	}
+
+	.stock-table th {
+		text-align: left;
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--muted-2);
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border-2);
+		white-space: nowrap;
+	}
+
+	.stock-table td {
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--border-2);
+		vertical-align: middle;
+	}
+
+	.stock-table tbody tr:last-child td {
+		border-bottom: none;
+	}
+
+	.stock-table td.num {
+		white-space: nowrap;
+	}
+
+	.icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		margin-left: 6px;
+		background: none;
+		border: none;
+		border-radius: var(--radius-sm);
+		color: var(--muted);
+		cursor: pointer;
+	}
+
+	.icon-btn:hover {
+		color: var(--text);
+		background: var(--surface-2);
+	}
+</style>
