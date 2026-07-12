@@ -1,0 +1,29 @@
+node_modules
+.claude
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Credentials docs (contain real secrets / demo passwords)
+CREDENTIALS.md
+LOGINS.md
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+.env*
