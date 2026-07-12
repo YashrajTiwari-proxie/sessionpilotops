@@ -21,6 +21,7 @@ export const FEATURE_KEYS: FeatureDef[] = [
 	{ key: 'training', label: 'Training' },
 	{ key: 'chat', label: 'Team Chat' },
 	{ key: 'announcements', label: 'Announcements' },
+	{ key: 'ai_briefing', label: 'AI Daily Briefing (dashboard)' },
 	{ key: 'contract_maker', label: 'Contract Maker (employee agreements)', defaultEnabled: false }
 ];
 

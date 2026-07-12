@@ -30,7 +30,8 @@ export const load: PageServerLoad = async ({ locals: { supabase, user }, parent 
 		pendingLeaveRequests: 0,
 		payrollSnapshot: null as { totalPay: number; totalHours: number } | null,
 		wasteSnapshot: { count: 0, cost: 0 },
-		pendingItemRequests: 0
+		pendingItemRequests: 0,
+		attendanceTrend: [] as { date: string; label: string; count: number }[]
 	};
 
 	if (!profile?.restaurant_id || !user) {
@@ -99,6 +100,28 @@ export const load: PageServerLoad = async ({ locals: { supabase, user }, parent 
 			lastSummary: summaryRes.data ?? null,
 			openIncidents: incidentsRes.count ?? 0
 		});
+
+		if (featureFlags.attendance) {
+			const weekStart = new Date();
+			weekStart.setDate(weekStart.getDate() - 6);
+			weekStart.setHours(0, 0, 0, 0);
+			const { data: attendanceWeek } = await supabase.from('attendance').select('clock_in, profile_id').gte('clock_in', weekStart.toISOString());
+
+			const days: { date: string; label: string; count: number }[] = [];
+			for (let i = 6; i >= 0; i--) {
+				const d = new Date();
+				d.setDate(d.getDate() - i);
+				days.push({ date: d.toISOString().slice(0, 10), label: d.toLocaleDateString(undefined, { weekday: 'short' }), count: 0 });
+			}
+			const seenPerDay = new Map<string, Set<string>>();
+			for (const row of attendanceWeek ?? []) {
+				const key = new Date(row.clock_in).toISOString().slice(0, 10);
+				if (!seenPerDay.has(key)) seenPerDay.set(key, new Set());
+				seenPerDay.get(key)?.add(row.profile_id);
+			}
+			for (const d of days) d.count = seenPerDay.get(d.date)?.size ?? 0;
+			empty.attendanceTrend = days;
+		}
 
 		if (featureFlags.schedule) {
 			const { data: branches } = await supabase.from('branches').select('id').eq('restaurant_id', profile.restaurant_id);

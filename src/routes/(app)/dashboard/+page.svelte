@@ -54,6 +54,13 @@
 		data.checklistStats.total > 0 ? Math.round((data.checklistStats.completed / data.checklistStats.total) * 100) : 0
 	);
 
+	const RING_RADIUS = 30;
+	const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+	let ringOffset = $derived(RING_CIRCUMFERENCE * (1 - routinePct / 100));
+
+	let maxAttendance = $derived(Math.max(1, ...data.attendanceTrend.map((d) => d.count)));
+	let attendanceHasData = $derived(data.attendanceTrend.some((d) => d.count > 0));
+
 	async function generateSummary() {
 		generating = true;
 		summaryError = '';
@@ -171,40 +178,76 @@
 	</div>
 
 	<div class="card-grid">
-		<div class="card span-full">
-			<div class="card-header">
-				<span class="card-title">AI Daily Briefing</span>
-				<button class="btn btn-primary" onclick={generateSummary} disabled={generating}>
-					{generating ? 'Generating…' : summary ? 'Refresh briefing' : 'Generate briefing'}
-				</button>
+		{#if data.featureFlags.ai_briefing}
+			<div class="card span-full">
+				<div class="card-header">
+					<span class="card-title">AI Daily Briefing</span>
+					<button class="btn btn-primary" onclick={generateSummary} disabled={generating}>
+						{generating ? 'Generating…' : summary ? 'Refresh briefing' : 'Generate briefing'}
+					</button>
+				</div>
+				<div class="card-body" style="min-height: 90px;">
+					{#if summaryError}
+						<p class="field-error">{summaryError}</p>
+					{:else if summary}
+						<p style="font-size: 13.5px; color: var(--text-2); white-space: pre-wrap; line-height: 1.6;">{summary.content}</p>
+						<p class="stat-label" style="margin-top: 12px;">Generated {new Date(summary.generated_at).toLocaleString()}</p>
+					{:else}
+						<EmptyState message="Get a 7-day operations recap - risks first, then wins. Select Generate briefing to start." />
+					{/if}
+				</div>
 			</div>
-			<div class="card-body" style="min-height: 90px;">
-				{#if summaryError}
-					<p class="field-error">{summaryError}</p>
-				{:else if summary}
-					<p style="font-size: 13.5px; color: var(--text-2); white-space: pre-wrap; line-height: 1.6;">{summary.content}</p>
-					<p class="stat-label" style="margin-top: 12px;">Generated {new Date(summary.generated_at).toLocaleString()}</p>
-				{:else}
-					<EmptyState message="Get a 7-day operations recap - risks first, then wins. Select Generate briefing to start." />
-				{/if}
-			</div>
-		</div>
+		{/if}
 
 		{#if data.featureFlags.checklists}
 			<div class="card">
 				<div class="card-header"><span class="card-title">Today's Routines</span></div>
 				<div class="card-body">
 					{#if data.checklistStats.total > 0}
-						<div style="display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px;">
-							<span class="hero-number">{routinePct}%</span>
-							<span style="font-size: 12px; color: var(--muted);">complete</span>
+						<div style="display: flex; align-items: center; gap: 16px;">
+							<svg width="72" height="72" viewBox="0 0 72 72" style="flex-shrink: 0;">
+								<circle cx="36" cy="36" r={RING_RADIUS} fill="none" stroke="var(--border-2)" stroke-width="8" />
+								<circle
+									cx="36"
+									cy="36"
+									r={RING_RADIUS}
+									fill="none"
+									stroke="var(--primary)"
+									stroke-width="8"
+									stroke-linecap="round"
+									stroke-dasharray={RING_CIRCUMFERENCE}
+									stroke-dashoffset={ringOffset}
+									transform="rotate(-90 36 36)"
+								/>
+								<text x="36" y="40" text-anchor="middle" font-size="16" font-weight="600" fill="var(--text)">{routinePct}%</text>
+							</svg>
+							<p class="stat-caption" style="font-size: 12px; color: var(--muted);">
+								{data.checklistStats.completed} of {data.checklistStats.total} routine runs done today
+							</p>
 						</div>
-						<div class="progress" style="margin-bottom: 8px;"><span style="width: {routinePct}%;"></span></div>
-						<p class="stat-caption" style="font-size: 12px; color: var(--muted);">
-							{data.checklistStats.completed} of {data.checklistStats.total} routine runs done today
-						</p>
 					{:else}
 						<EmptyState message="No routine runs scheduled for today. Generate runs from a routine's page." />
+					{/if}
+				</div>
+			</div>
+		{/if}
+
+		{#if data.featureFlags.attendance}
+			<div class="card" style="min-height: 160px;">
+				<div class="card-header"><span class="card-title">Weekly Attendance</span></div>
+				<div class="card-body">
+					{#if attendanceHasData}
+						<div class="bar-chart">
+							{#each data.attendanceTrend as d (d.date)}
+								<div class="bar-chart-col">
+									<span class="bar-chart-value">{d.count || ''}</span>
+									<div class="bar-chart-bar" style="height: {(d.count / maxAttendance) * 100}%;" title="{d.count} clocked in on {d.label}"></div>
+									<span class="bar-chart-label">{d.label}</span>
+								</div>
+							{/each}
+						</div>
+					{:else}
+						<EmptyState message="No attendance recorded in the last 7 days." />
 					{/if}
 				</div>
 			</div>
@@ -547,5 +590,43 @@
 <style>
 	.clock-card {
 		background: linear-gradient(120deg, var(--primary-soft) 0%, var(--surface) 55%);
+	}
+
+	.bar-chart {
+		display: flex;
+		align-items: flex-end;
+		gap: 8px;
+		height: 110px;
+	}
+
+	.bar-chart-col {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 4px;
+		height: 100%;
+		min-width: 0;
+	}
+
+	.bar-chart-value {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--text-2);
+		min-height: 14px;
+	}
+
+	.bar-chart-bar {
+		width: 100%;
+		max-width: 22px;
+		background: var(--primary);
+		border-radius: 4px 4px 0 0;
+		min-height: 2px;
+	}
+
+	.bar-chart-label {
+		font-size: 11px;
+		color: var(--muted);
 	}
 </style>
