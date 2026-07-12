@@ -22,6 +22,10 @@ Thumbs.db
 # Credentials docs (contain real secrets / demo passwords)
 CREDENTIALS.md
 LOGINS.md
+INFRASTRUCTURE.md
+
+# Offline reference material, not part of the app
+ContractMaker/
 
 # Vite
 vite.config.js.timestamp-*

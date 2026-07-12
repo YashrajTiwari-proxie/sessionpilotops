@@ -1,6 +1,8 @@
 export interface FeatureDef {
 	key: string;
 	label: string;
+	/** Defaults to true (on) when not set - contract_maker is the one exception. */
+	defaultEnabled?: boolean;
 }
 
 export const FEATURE_KEYS: FeatureDef[] = [
@@ -18,7 +20,8 @@ export const FEATURE_KEYS: FeatureDef[] = [
 	{ key: 'roles', label: 'Roles & Responsibilities' },
 	{ key: 'training', label: 'Training' },
 	{ key: 'chat', label: 'Team Chat' },
-	{ key: 'announcements', label: 'Announcements' }
+	{ key: 'announcements', label: 'Announcements' },
+	{ key: 'contract_maker', label: 'Contract Maker (employee agreements)', defaultEnabled: false }
 ];
 
 /** path prefix -> feature key, used to hard-block a route when its feature is disabled. */

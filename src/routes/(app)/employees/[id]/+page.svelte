@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import { currencySymbol } from '$lib/currency';
+	import { CONTRACT_TYPES, getContractType } from '$lib/contractTypes';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -102,6 +103,93 @@
 				</div>
 				<button class="btn btn-primary" style="margin-top: 12px;" type="submit">Save</button>
 			</form>
+		</div>
+	</div>
+{/if}
+
+{#if data.canManage && data.contractMakerEnabled}
+	<div class="card" style="margin-bottom: 20px;">
+		<div class="card-header"><span class="card-title">Contract</span></div>
+		<div class="card-body">
+			{#if !data.contractProfile}
+				<form method="POST" action="?/saveContractDetails" use:enhance style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+					<div class="field" style="flex: 1; min-width: 200px;">
+						<label class="field-label" for="agreementType">Agreement type</label>
+						<select class="field-select" id="agreementType" name="agreementType" required>
+							<option value="">Select agreement type...</option>
+							{#each CONTRACT_TYPES as t (t.key)}
+								<option value={t.key}>{t.label}</option>
+							{/each}
+						</select>
+					</div>
+					<button class="btn btn-primary" type="submit">Set up contract</button>
+				</form>
+			{:else}
+				{@const contractType = getContractType(data.contractProfile.agreement_type)}
+				{#if contractType}
+					{#if data.driftDetected}
+						<p class="field-hint" style="color: var(--danger); font-weight: 500; margin-bottom: 14px;">
+							Contract details have changed since the last generated document — consider generating an updated version.
+						</p>
+					{/if}
+
+					<form method="POST" action="?/saveContractDetails" use:enhance>
+						<input type="hidden" name="agreementType" value={contractType.key} />
+						{#each contractType.sections as section (section.heading)}
+							<p class="section-label" style="margin: 16px 0 6px;">{section.heading}</p>
+							<div style="display: flex; flex-wrap: wrap; gap: 12px;">
+								{#each section.fields as field (field.key)}
+									<div class="field" style="flex: 1; min-width: 200px; margin-top: 0;">
+										<label class="field-label" for={field.key}>{field.label}</label>
+										{#if field.type === 'textarea'}
+											<textarea class="field-input" id={field.key} name={field.key} rows="3"
+												>{data.contractProfile.data?.[field.key] ?? field.default ?? ''}</textarea
+											>
+										{:else if field.type === 'radio'}
+											<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
+												{#each field.options ?? [] as opt (opt.value)}
+													<label style="display: flex; align-items: center; gap: 6px; font-size: 13px;">
+														<input type="radio" name={field.key} value={opt.value} checked={data.contractProfile.data?.[field.key] === opt.value} />
+														{opt.label}
+													</label>
+												{/each}
+											</div>
+										{:else}
+											<input
+												class="field-input"
+												id={field.key}
+												name={field.key}
+												type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+												value={data.contractProfile.data?.[field.key] ?? field.default ?? ''}
+												placeholder={field.placeholder ?? ''}
+											/>
+										{/if}
+									</div>
+								{/each}
+							</div>
+						{/each}
+						<button class="btn btn-primary" style="margin-top: 16px;" type="submit">Save details</button>
+					</form>
+
+					<form method="POST" action="?/generateEmployeeContract" use:enhance style="margin-top: 16px;">
+						<button class="btn btn-primary" type="submit">
+							{data.contracts.length === 0 ? 'Generate contract' : data.driftDetected ? 'Generate updated contract' : 'Regenerate contract'}
+						</button>
+					</form>
+
+					{#if data.contracts.length > 0}
+						<p class="section-label" style="margin: 20px 0 8px;">Contract history</p>
+						<ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px;">
+							{#each data.contracts as c (c.id)}
+								<li style="display: flex; justify-content: space-between; align-items: center; font-size: 13px;">
+									<span>Version {c.version} · <span class="badge {c.status === 'active' ? 'success' : 'muted'}">{c.status}</span> · {new Date(c.generated_at as string).toLocaleDateString()}</span>
+									<a href={`/employees/${data.employee.id}/contracts/${c.id}/pdf`} class="btn btn-ghost">Download PDF</a>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				{/if}
+			{/if}
 		</div>
 	</div>
 {/if}

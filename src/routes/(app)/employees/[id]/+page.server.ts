@@ -1,6 +1,15 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
+import { CONTRACT_TYPES, getContractType, allFields } from '$lib/contractTypes';
+
+function canonicalizeContractData(raw: Record<string, unknown> | null | undefined, fields: ReturnType<typeof allFields>) {
+	const out: Record<string, unknown> = {};
+	for (const f of fields) {
+		out[f.key] = raw?.[f.key] ?? null;
+	}
+	return out;
+}
 
 const DOC_TYPES = [
 	'contract',
@@ -13,7 +22,7 @@ const DOC_TYPES = [
 ];
 
 export const load: PageServerLoad = async ({ params, locals: { supabase }, parent }) => {
-	const { profile: viewer } = await parent();
+	const { profile: viewer, featureFlags } = await parent();
 
 	const { data: employee } = await supabase.from('profiles').select('*, branches(name)').eq('id', params.id).single();
 	if (!employee) {
@@ -45,11 +54,39 @@ export const load: PageServerLoad = async ({ params, locals: { supabase }, paren
 		return { job_role_id: link.job_role_id, name: jobRole?.name ?? 'Unknown role' };
 	});
 
+	let contractProfile = null;
+	let contracts: Array<Record<string, unknown>> = [];
+	let driftDetected = false;
+	if (featureFlags?.contract_maker) {
+		const [contractProfileRes, contractsRes] = await Promise.all([
+			supabase.from('employee_contract_profiles').select('*').eq('profile_id', params.id).maybeSingle(),
+			supabase.from('employee_contracts').select('*').eq('profile_id', params.id).order('version', { ascending: false })
+		]);
+		contractProfile = contractProfileRes.data ?? null;
+		contracts = contractsRes.data ?? [];
+
+		const activeContract = contracts.find((c) => c.status === 'active');
+		if (contractProfile && activeContract) {
+			const contractType = getContractType(contractProfile.agreement_type as string);
+			if (contractType) {
+				const fields = allFields(contractType);
+				const live = canonicalizeContractData(contractProfile.data as Record<string, unknown>, fields);
+				const snapshot = canonicalizeContractData(activeContract.data_snapshot as Record<string, unknown>, fields);
+				driftDetected = JSON.stringify(live) !== JSON.stringify(snapshot);
+			}
+		}
+	}
+
 	return {
 		employee,
 		documents: documentsWithUrls,
 		canManage,
 		docTypes: DOC_TYPES,
+		contractMakerEnabled: !!featureFlags?.contract_maker,
+		contractProfile,
+		contracts,
+		driftDetected,
+		contractTypeOptions: CONTRACT_TYPES.map((t) => ({ value: t.key, label: t.label })),
 		employeeJobRoles,
 		allJobRoles: allJobRolesRes.data ?? []
 	};
@@ -149,5 +186,88 @@ export const actions: Actions = {
 			.eq('job_role_id', jobRoleId);
 		if (deleteError) return fail(400, { error: deleteError.message });
 		return { success: true };
+	},
+
+	saveContractDetails: async ({ request, params, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || !['owner', 'ops_manager', 'manager'].includes(viewer.role)) {
+			return fail(403, { error: 'Only managers can edit contract details.' });
+		}
+
+		const { data: employee } = await supabase.from('profiles').select('restaurant_id').eq('id', params.id).single();
+		if (!employee?.restaurant_id) {
+			return fail(400, { error: 'No restaurant found for this employee.' });
+		}
+
+		const formData = await request.formData();
+		const agreementType = String(formData.get('agreementType') ?? '');
+		const contractType = getContractType(agreementType);
+		if (!contractType) {
+			return fail(400, { error: 'Choose a valid agreement type.' });
+		}
+
+		const data: Record<string, unknown> = {};
+		for (const field of allFields(contractType)) {
+			const raw = formData.get(field.key);
+			data[field.key] = raw === null || raw === '' ? null : String(raw);
+		}
+
+		const { error: upsertError } = await supabase.from('employee_contract_profiles').upsert(
+			{
+				profile_id: params.id,
+				restaurant_id: employee.restaurant_id,
+				agreement_type: agreementType,
+				data,
+				updated_at: new Date().toISOString(),
+				updated_by: viewer.id
+			},
+			{ onConflict: 'profile_id' }
+		);
+		if (upsertError) return fail(400, { error: upsertError.message });
+		return { success: true, contractSaved: true };
+	},
+
+	generateEmployeeContract: async ({ params, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || !['owner', 'ops_manager', 'manager'].includes(viewer.role)) {
+			return fail(403, { error: 'Only managers can generate contracts.' });
+		}
+
+		const { data: employee } = await supabase.from('profiles').select('restaurant_id').eq('id', params.id).single();
+		if (!employee?.restaurant_id) {
+			return fail(400, { error: 'No restaurant found for this employee.' });
+		}
+
+		const { data: contractProfile } = await supabase
+			.from('employee_contract_profiles')
+			.select('*')
+			.eq('profile_id', params.id)
+			.maybeSingle();
+		if (!contractProfile) {
+			return fail(400, { error: 'Save contract details before generating a document.' });
+		}
+
+		const { data: existing } = await supabase
+			.from('employee_contracts')
+			.select('version')
+			.eq('profile_id', params.id)
+			.order('version', { ascending: false })
+			.limit(1)
+			.maybeSingle();
+		const nextVersion = (existing?.version ?? 0) + 1;
+
+		await supabase.from('employee_contracts').update({ status: 'superseded' }).eq('profile_id', params.id).eq('status', 'active');
+
+		const { error: insertError } = await supabase.from('employee_contracts').insert({
+			profile_id: params.id,
+			restaurant_id: employee.restaurant_id,
+			agreement_type: contractProfile.agreement_type,
+			version: nextVersion,
+			status: 'active',
+			data_snapshot: contractProfile.data,
+			generated_by: viewer.id
+		});
+		if (insertError) return fail(400, { error: insertError.message });
+		return { success: true, contractGenerated: true };
 	}
 };

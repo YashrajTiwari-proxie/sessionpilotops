@@ -12,7 +12,7 @@ export async function getFeatureFlags(
 	restaurantId: string | null | undefined
 ): Promise<Record<string, boolean>> {
 	const flags: Record<string, boolean> = {};
-	for (const f of FEATURE_KEYS) flags[f.key] = true;
+	for (const f of FEATURE_KEYS) flags[f.key] = f.defaultEnabled ?? true;
 	if (!restaurantId) return flags;
 
 	const { data: restaurant } = await supabase.from('restaurants').select('plan_tier_id').eq('id', restaurantId).maybeSingle();
