@@ -1,0 +1,343 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Modal from '$lib/components/Modal.svelte';
+	import { formatTime } from '$lib/time';
+	import type { Shift } from '$lib/types';
+
+	let {
+		shiftsByDate,
+		calendarMonth,
+		timeFormat = '24h'
+	}: {
+		shiftsByDate: Record<string, Shift[]>;
+		calendarMonth: string;
+		timeFormat?: '24h' | '12h';
+	} = $props();
+
+	const ROW_HEIGHT = 40;
+	const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+	let selectedDate = $state<string | null>(null);
+	let editingShiftId = $state<string | null>(null);
+	let addingNew = $state(false);
+
+	const todayKey = new Date().toISOString().slice(0, 10);
+
+	function shiftMonthKey(monthKey: string, delta: number) {
+		const [y, m] = monthKey.split('-').map(Number);
+		const d = new Date(y, m - 1 + delta, 1);
+		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+	}
+
+	let monthCells = $derived.by(() => {
+		const [y, m] = calendarMonth.split('-').map(Number);
+		const firstDay = new Date(y, m - 1, 1);
+		const daysInMonth = new Date(y, m, 0).getDate();
+		const startWeekday = firstDay.getDay();
+		const cells: ({ day: number; dateKey: string } | null)[] = [];
+		for (let i = 0; i < startWeekday; i++) cells.push(null);
+		for (let d = 1; d <= daysInMonth; d++) {
+			cells.push({ day: d, dateKey: `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` });
+		}
+		return cells;
+	});
+
+	let monthLabel = $derived(new Date(`${calendarMonth}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
+
+	let selectedShifts = $derived(selectedDate ? shiftsByDate[selectedDate] ?? [] : []);
+	let selectedDateLabel = $derived(
+		selectedDate ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : ''
+	);
+
+	function timeInputValue(iso: string) {
+		const d = new Date(iso);
+		return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+	}
+
+	function blockStyle(shift: Shift, dateKey: string) {
+		const start = new Date(shift.start_time);
+		const startFrac = start.getHours() + start.getMinutes() / 60;
+		let endFrac = 24;
+		if (shift.end_time.slice(0, 10) === dateKey) {
+			const end = new Date(shift.end_time);
+			endFrac = end.getHours() + end.getMinutes() / 60;
+		}
+		const top = startFrac * ROW_HEIGHT;
+		const height = Math.max((endFrac - startFrac) * ROW_HEIGHT, 20);
+		return `top: ${top}px; height: ${height}px;`;
+	}
+
+	function openDate(dateKey: string) {
+		selectedDate = dateKey;
+		editingShiftId = null;
+		addingNew = false;
+	}
+
+	function closeModal() {
+		selectedDate = null;
+		editingShiftId = null;
+		addingNew = false;
+	}
+</script>
+
+<div class="cal-header">
+	<a class="btn btn-ghost" href={`?month=${shiftMonthKey(calendarMonth, -1)}`}>←</a>
+	<span class="cal-month-label">{monthLabel}</span>
+	<a class="btn btn-ghost" href={`?month=${shiftMonthKey(calendarMonth, 1)}`}>→</a>
+</div>
+
+<div class="cal-grid">
+	{#each WEEKDAY_LABELS as label}
+		<div class="cal-weekday">{label}</div>
+	{/each}
+	{#each monthCells as cell}
+		{#if cell === null}
+			<div class="cal-cell cal-cell-empty"></div>
+		{:else}
+			{@const shifts = shiftsByDate[cell.dateKey] ?? []}
+			<button class="cal-cell" class:today={cell.dateKey === todayKey} type="button" onclick={() => openDate(cell.dateKey)}>
+				<span class="cal-day-num">{cell.day}</span>
+				{#if shifts.length > 0}
+					<span class="cal-shift-chip">{formatTime(shifts[0].start_time, timeFormat)}</span>
+					{#if shifts.length > 1}
+						<span class="cal-shift-more">+{shifts.length - 1}</span>
+					{/if}
+				{/if}
+			</button>
+		{/if}
+	{/each}
+</div>
+
+<Modal open={selectedDate !== null} title={selectedDateLabel} onClose={closeModal}>
+	{#if selectedDate}
+		<div class="day-grid-scroll">
+			<div class="day-grid" style={`--row-h: ${ROW_HEIGHT}px;`}>
+				{#each Array(24) as _, h}
+					<span class="hour-label" style={`grid-row: ${h + 1}; grid-column: 1;`}>{String(h).padStart(2, '0')}:00</span>
+				{/each}
+				<div class="day-column" style={`grid-column: 2; grid-row: 1 / span 24; height: ${24 * ROW_HEIGHT}px;`}>
+					{#each selectedShifts as shift (shift.id)}
+						<button
+							class="shift-block"
+							class:selected={editingShiftId === shift.id}
+							style={blockStyle(shift, selectedDate)}
+							type="button"
+							onclick={() => {
+								editingShiftId = editingShiftId === shift.id ? null : shift.id;
+								addingNew = false;
+							}}
+						>
+							{formatTime(shift.start_time, timeFormat)} – {formatTime(shift.end_time, timeFormat)}
+						</button>
+					{/each}
+				</div>
+			</div>
+		</div>
+
+		{#each selectedShifts as shift (shift.id)}
+			{#if editingShiftId === shift.id}
+				<form
+					method="POST"
+					action="?/updateShiftTime"
+					use:enhance={() => {
+						return async ({ update }) => {
+							await update();
+							editingShiftId = null;
+						};
+					}}
+					class="shift-edit-form"
+				>
+					<input type="hidden" name="shiftId" value={shift.id} />
+					<input type="hidden" name="date" value={selectedDate} />
+					<div class="field" style="margin-top: 0;">
+						<label class="field-label" for={`start-${shift.id}`}>Start</label>
+						<input class="field-input" type="time" id={`start-${shift.id}`} name="startTime" value={timeInputValue(shift.start_time)} required />
+					</div>
+					<div class="field" style="margin-top: 0;">
+						<label class="field-label" for={`end-${shift.id}`}>End</label>
+						<input class="field-input" type="time" id={`end-${shift.id}`} name="endTime" value={timeInputValue(shift.end_time)} required />
+					</div>
+					<button class="btn btn-primary" type="submit">Save</button>
+					<button class="btn btn-ghost" type="button" onclick={() => (editingShiftId = null)}>Cancel</button>
+				</form>
+				<form
+					method="POST"
+					action="?/deleteShift"
+					use:enhance={() => {
+						return async ({ update }) => {
+							await update();
+							editingShiftId = null;
+						};
+					}}
+					style="margin-top: 6px;"
+				>
+					<input type="hidden" name="shiftId" value={shift.id} />
+					<button class="btn btn-ghost" type="submit" style="color: var(--danger);">Remove this shift</button>
+				</form>
+			{/if}
+		{/each}
+
+		{#if addingNew}
+			<form
+				method="POST"
+				action="?/addShift"
+				use:enhance={() => {
+					return async ({ update }) => {
+						await update();
+						addingNew = false;
+					};
+				}}
+				class="shift-edit-form"
+			>
+				<input type="hidden" name="date" value={selectedDate} />
+				<div class="field" style="margin-top: 0;">
+					<label class="field-label" for="new-start">Start</label>
+					<input class="field-input" type="time" id="new-start" name="startTime" required />
+				</div>
+				<div class="field" style="margin-top: 0;">
+					<label class="field-label" for="new-end">End</label>
+					<input class="field-input" type="time" id="new-end" name="endTime" required />
+				</div>
+				<button class="btn btn-primary" type="submit">Add</button>
+				<button class="btn btn-ghost" type="button" onclick={() => (addingNew = false)}>Cancel</button>
+			</form>
+		{:else if editingShiftId === null}
+			<button class="btn btn-ghost" style="margin-top: 10px;" type="button" onclick={() => (addingNew = true)}>+ Add a shift</button>
+		{/if}
+	{/if}
+</Modal>
+
+<style>
+	.cal-header {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 14px;
+		margin-bottom: 10px;
+	}
+
+	.cal-month-label {
+		font-size: 13px;
+		font-weight: 600;
+		min-width: 140px;
+		text-align: center;
+	}
+
+	.cal-grid {
+		display: grid;
+		grid-template-columns: repeat(7, 1fr);
+		gap: 4px;
+	}
+
+	.cal-weekday {
+		font-size: 10px;
+		font-weight: 600;
+		color: var(--muted-2);
+		text-align: center;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		padding-bottom: 4px;
+	}
+
+	.cal-cell {
+		aspect-ratio: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 2px;
+		border: 1px solid var(--border-2);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		cursor: pointer;
+		padding: 2px;
+	}
+
+	.cal-cell:hover {
+		background: var(--surface-2);
+	}
+
+	.cal-cell-empty {
+		border: none;
+		background: none;
+		cursor: default;
+	}
+
+	.cal-cell.today {
+		border-color: var(--primary-dark);
+	}
+
+	.cal-day-num {
+		font-size: 11px;
+		font-weight: 600;
+	}
+
+	.cal-shift-chip {
+		font-size: 9px;
+		color: var(--primary-dark);
+		font-weight: 600;
+	}
+
+	.cal-shift-more {
+		font-size: 8px;
+		color: var(--muted);
+	}
+
+	.day-grid-scroll {
+		max-height: 50dvh;
+		overflow-y: auto;
+		margin-bottom: 12px;
+		border: 1px solid var(--border-2);
+		border-radius: var(--radius-sm);
+	}
+
+	.day-grid {
+		display: grid;
+		grid-template-columns: 46px 1fr;
+		position: relative;
+	}
+
+	.hour-label {
+		font-size: 9.5px;
+		color: var(--text-2);
+		text-align: right;
+		padding: 2px 4px 0 0;
+		border-top: 1px solid var(--border-2);
+		border-right: 1px solid var(--border-2);
+	}
+
+	.day-column {
+		position: relative;
+		border-left: 1px solid var(--border-2);
+		background-image: repeating-linear-gradient(to bottom, var(--border) 0, var(--border) 1px, transparent 1px, transparent var(--row-h, 40px));
+	}
+
+	.shift-block {
+		position: absolute;
+		left: 4px;
+		right: 4px;
+		border-radius: 6px;
+		padding: 3px 8px;
+		font-size: 11px;
+		font-weight: 600;
+		text-align: left;
+		background: var(--primary-soft);
+		border: 1px solid var(--primary-dark);
+		color: var(--primary-dark);
+		cursor: pointer;
+		overflow: hidden;
+	}
+
+	.shift-block.selected {
+		background: var(--primary-dark);
+		color: #fff;
+	}
+
+	.shift-edit-form {
+		display: flex;
+		gap: 10px;
+		align-items: flex-end;
+		flex-wrap: wrap;
+		margin-bottom: 6px;
+	}
+</style>

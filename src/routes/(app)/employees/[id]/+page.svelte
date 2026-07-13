@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import EmptyState from '$lib/components/EmptyState.svelte';
+	import EmployeeCalendar from './EmployeeCalendar.svelte';
 	import { currencySymbol } from '$lib/currency';
 	import { CONTRACT_TYPES, getContractType } from '$lib/contractTypes';
 	import type { ActionData, PageData } from './$types';
@@ -64,6 +65,13 @@
 </div>
 
 {#if data.canManage}
+	<div class="card" style="margin-bottom: 20px;">
+		<div class="card-header"><span class="card-title">Schedule</span></div>
+		<div class="card-body">
+			<EmployeeCalendar shiftsByDate={data.shiftsByDate} calendarMonth={data.calendarMonth} timeFormat={data.restaurant?.time_format ?? '24h'} />
+		</div>
+	</div>
+
 	<div class="card" style="margin-bottom: 20px;">
 		<div class="card-header"><span class="card-title">Pay & Time Clock</span></div>
 		<div class="card-body">

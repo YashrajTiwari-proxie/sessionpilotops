@@ -21,12 +21,43 @@ const DOC_TYPES = [
 	'other'
 ];
 
-export const load: PageServerLoad = async ({ params, locals: { supabase }, parent }) => {
+function monthRange(monthParam: string | null) {
+	const now = new Date();
+	let year = now.getFullYear();
+	let month = now.getMonth();
+	if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+		const [y, m] = monthParam.split('-').map(Number);
+		year = y;
+		month = m - 1;
+	}
+	const start = new Date(year, month, 1);
+	const end = new Date(year, month + 1, 1);
+	const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+	return { start, end, monthKey, year, month };
+}
+
+export const load: PageServerLoad = async ({ params, url, locals: { supabase }, parent }) => {
 	const { profile: viewer, featureFlags } = await parent();
 
 	const { data: employee } = await supabase.from('profiles').select('*, branches(name)').eq('id', params.id).single();
 	if (!employee) {
 		error(404, 'Employee not found.');
+	}
+
+	const { start, end, monthKey } = monthRange(url.searchParams.get('month'));
+	const { data: monthShifts } = await supabase
+		.from('shifts')
+		.select('*')
+		.eq('profile_id', params.id)
+		.gte('start_time', start.toISOString())
+		.lt('start_time', end.toISOString())
+		.order('start_time');
+
+	const shiftsByDate = new Map<string, NonNullable<typeof monthShifts>>();
+	for (const shift of monthShifts ?? []) {
+		const dateKey = shift.start_time.slice(0, 10);
+		if (!shiftsByDate.has(dateKey)) shiftsByDate.set(dateKey, []);
+		shiftsByDate.get(dateKey)?.push(shift);
 	}
 
 	const { data: documents } = await supabase
@@ -108,7 +139,9 @@ export const load: PageServerLoad = async ({ params, locals: { supabase }, paren
 		isOwner: viewer?.role === 'owner',
 		contractTypeOptions: CONTRACT_TYPES.map((t) => ({ value: t.key, label: t.label })),
 		employeeJobRoles,
-		allJobRoles: allJobRolesRes.data ?? []
+		allJobRoles: allJobRolesRes.data ?? [],
+		calendarMonth: monthKey,
+		shiftsByDate: Object.fromEntries(shiftsByDate)
 	};
 };
 
@@ -339,5 +372,92 @@ export const actions: Actions = {
 		const { error: updateError } = await supabase.from('restaurants').update(update).eq('id', employee.restaurant_id);
 		if (updateError) return fail(400, { error: updateError.message });
 		return { success: true, businessInfoSaved: true };
+	},
+
+	addShift: async ({ request, params, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || !['owner', 'ops_manager', 'manager'].includes(viewer.role)) {
+			return fail(403, { error: 'Only managers can edit shifts.' });
+		}
+
+		const { data: employee } = await supabase.from('profiles').select('branch_id, role').eq('id', params.id).single();
+		if (!employee?.branch_id) {
+			return fail(400, { error: 'This employee needs to be assigned to a branch before they can be scheduled.' });
+		}
+
+		const formData = await request.formData();
+		const date = String(formData.get('date') ?? '');
+		const startTime = String(formData.get('startTime') ?? '');
+		let endTime = String(formData.get('endTime') ?? '');
+		if (!date || !startTime || !endTime) {
+			return fail(400, { error: 'Date, start time and end time are required.' });
+		}
+
+		const startIso = `${date}T${startTime}:00`;
+		let endDate = date;
+		if (endTime <= startTime) {
+			const next = new Date(`${date}T00:00:00`);
+			next.setDate(next.getDate() + 1);
+			endDate = next.toISOString().slice(0, 10);
+		}
+		const endIso = `${endDate}T${endTime}:00`;
+
+		const { error: insertError } = await supabase.from('shifts').insert({
+			branch_id: employee.branch_id,
+			profile_id: params.id,
+			position: employee.role,
+			start_time: startIso,
+			end_time: endIso,
+			status: 'scheduled'
+		});
+		if (insertError) return fail(400, { error: insertError.message });
+		return { success: true };
+	},
+
+	updateShiftTime: async ({ request, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || !['owner', 'ops_manager', 'manager'].includes(viewer.role)) {
+			return fail(403, { error: 'Only managers can edit shifts.' });
+		}
+
+		const formData = await request.formData();
+		const shiftId = String(formData.get('shiftId') ?? '');
+		const date = String(formData.get('date') ?? '');
+		const startTime = String(formData.get('startTime') ?? '');
+		const endTime = String(formData.get('endTime') ?? '');
+		if (!shiftId || !date || !startTime || !endTime) {
+			return fail(400, { error: 'Start time and end time are required.' });
+		}
+
+		const startIso = `${date}T${startTime}:00`;
+		let endDate = date;
+		if (endTime <= startTime) {
+			const next = new Date(`${date}T00:00:00`);
+			next.setDate(next.getDate() + 1);
+			endDate = next.toISOString().slice(0, 10);
+		}
+		const endIso = `${endDate}T${endTime}:00`;
+
+		const { error: updateError } = await supabase
+			.from('shifts')
+			.update({ start_time: startIso, end_time: endIso })
+			.eq('id', shiftId);
+		if (updateError) return fail(400, { error: updateError.message });
+		return { success: true };
+	},
+
+	deleteShift: async ({ request, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || !['owner', 'ops_manager', 'manager'].includes(viewer.role)) {
+			return fail(403, { error: 'Only managers can edit shifts.' });
+		}
+
+		const formData = await request.formData();
+		const shiftId = String(formData.get('shiftId') ?? '');
+		if (!shiftId) return fail(400, { error: 'Missing shift.' });
+
+		const { error: deleteError } = await supabase.from('shifts').delete().eq('id', shiftId);
+		if (deleteError) return fail(400, { error: deleteError.message });
+		return { success: true };
 	}
 };
