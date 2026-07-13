@@ -1,6 +1,8 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
+import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
+import { loadEmployeeCardSettings } from '$lib/server/employeeCard';
 import { CONTRACT_TYPES, getContractType, allFields } from '$lib/contractTypes';
 
 function canonicalizeContractData(raw: Record<string, unknown> | null | undefined, fields: ReturnType<typeof allFields>) {
@@ -75,6 +77,13 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 
 	const canManage = viewer && ['owner', 'ops_manager', 'manager'].includes(viewer.role);
 
+	const cardSettings = await loadEmployeeCardSettings(supabase, employee.restaurant_id);
+	let loginEmail: string | null = null;
+	if (canManage && cardSettings.show_email) {
+		const { data: authUser } = await getSupabaseAdmin().auth.admin.getUserById(params.id);
+		loginEmail = authUser?.user?.email ?? null;
+	}
+
 	const [jobRolesRes, allJobRolesRes] = await Promise.all([
 		supabase.from('employee_job_roles').select('job_role_id, job_roles(id, name)').eq('profile_id', params.id),
 		supabase.from('job_roles').select('id, name').eq('restaurant_id', employee.restaurant_id ?? '').order('name')
@@ -141,7 +150,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 		employeeJobRoles,
 		allJobRoles: allJobRolesRes.data ?? [],
 		calendarMonth: monthKey,
-		shiftsByDate: Object.fromEntries(shiftsByDate)
+		shiftsByDate: Object.fromEntries(shiftsByDate),
+		cardSettings,
+		loginEmail
 	};
 };
 

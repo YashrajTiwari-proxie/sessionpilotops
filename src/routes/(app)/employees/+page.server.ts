@@ -5,6 +5,7 @@ import { loadOwnProfile } from '$lib/server/profile';
 import { generateTempPassword } from '$lib/server/password';
 import { generateEmployeeCode, generateInternalLoginEmail } from '$lib/server/employeeCode';
 import { getEffectiveLimits, countActiveEmployees, limitReachedMessage } from '$lib/server/planLimits';
+import { loadEmployeeCardSettings } from '$lib/server/employeeCard';
 
 const MANAGE_ROLES = ['owner', 'ops_manager', 'manager'];
 
@@ -14,12 +15,13 @@ export const load: PageServerLoad = async ({ locals: { supabase }, parent }) => 
 		redirect(303, '/dashboard');
 	}
 
-	const [employeesRes, branchesRes] = await Promise.all([
+	const [employeesRes, branchesRes, cardSettings] = await Promise.all([
 		supabase.from('profiles').select('*, branches(name)').order('created_at', { ascending: false }),
-		supabase.from('branches').select('id, name').eq('restaurant_id', profile?.restaurant_id ?? '')
+		supabase.from('branches').select('id, name').eq('restaurant_id', profile?.restaurant_id ?? ''),
+		loadEmployeeCardSettings(supabase, profile?.restaurant_id)
 	]);
 
-	return { employees: employeesRes.data ?? [], branches: branchesRes.data ?? [] };
+	return { employees: employeesRes.data ?? [], branches: branchesRes.data ?? [], cardSettings };
 };
 
 export const actions: Actions = {
@@ -181,5 +183,35 @@ export const actions: Actions = {
 			return fail(400, { error: updateError.message });
 		}
 		return { success: true, loginEmailSetFor: id, loginEmail: email };
+	},
+
+	updateCardSettings: async ({ request, locals: { supabase, user } }) => {
+		const profile = await loadOwnProfile(supabase, user);
+		if (!profile?.restaurant_id || !MANAGE_ROLES.includes(profile.role)) {
+			return fail(403, { error: 'Only managers can customize the employee card.' });
+		}
+
+		const formData = await request.formData();
+		const color = String(formData.get('color') ?? '#f48d16');
+		if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
+			return fail(400, { error: 'Choose a valid color.' });
+		}
+
+		const { error: upsertError } = await supabase.from('employee_card_settings').upsert(
+			{
+				restaurant_id: profile.restaurant_id,
+				color,
+				show_role: formData.get('showRole') === 'on',
+				show_branch: formData.get('showBranch') === 'on',
+				show_phone: formData.get('showPhone') === 'on',
+				show_email: formData.get('showEmail') === 'on',
+				show_employee_code: formData.get('showEmployeeCode') === 'on',
+				updated_at: new Date().toISOString(),
+				updated_by: profile.id
+			},
+			{ onConflict: 'restaurant_id' }
+		);
+		if (upsertError) return fail(400, { error: upsertError.message });
+		return { success: true, cardSettingsSaved: true };
 	}
 };

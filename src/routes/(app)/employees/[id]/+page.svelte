@@ -56,6 +56,40 @@
 	<p class="field-error" style="margin-bottom: 14px;">{form.error}</p>
 {/if}
 
+{#if data.canManage}
+	<div class="card employee-id-card" style={`--card-accent: ${data.cardSettings.color};`}>
+		<div class="card-body id-card-body">
+			<div class="id-card-avatar" style={`background: ${data.cardSettings.color};`}>
+				{#if data.employee.avatar_url}
+					<img src={data.employee.avatar_url} alt={data.employee.full_name} />
+				{:else}
+					{initialsOf(data.employee.full_name)}
+				{/if}
+			</div>
+			<div class="id-card-info">
+				<p class="id-card-name">{data.employee.full_name}</p>
+				<div class="id-card-fields">
+					{#if data.cardSettings.show_role}
+						<span class="id-card-field"><span class="id-card-field-label">Role</span>{data.employee.role.replace('_', ' ')}</span>
+					{/if}
+					{#if data.cardSettings.show_branch}
+						<span class="id-card-field"><span class="id-card-field-label">Branch</span>{data.employee.branches?.name ?? '—'}</span>
+					{/if}
+					{#if data.cardSettings.show_employee_code}
+						<span class="id-card-field"><span class="id-card-field-label">ID</span>{data.employee.employee_code ?? '—'}</span>
+					{/if}
+					{#if data.cardSettings.show_phone}
+						<span class="id-card-field"><span class="id-card-field-label">Phone</span>{data.employee.phone ?? '—'}</span>
+					{/if}
+					{#if data.cardSettings.show_email}
+						<span class="id-card-field"><span class="id-card-field-label">Email</span>{data.loginEmail ?? '—'}</span>
+					{/if}
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
+
 <div class="card" style="margin-bottom: 20px;">
 	<div class="card-header"><span class="card-title">Personal Info</span></div>
 	<div class="card-body" style="display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
@@ -317,3 +351,67 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	.employee-id-card {
+		margin-bottom: 20px;
+		border-left: 5px solid var(--card-accent, var(--primary));
+	}
+
+	.id-card-body {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		flex-wrap: wrap;
+	}
+
+	.id-card-avatar {
+		width: 56px;
+		height: 56px;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #fff;
+		font-weight: 700;
+		font-size: 18px;
+		flex: 0 0 auto;
+		overflow: hidden;
+	}
+
+	.id-card-avatar img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.id-card-info {
+		min-width: 0;
+		flex: 1;
+	}
+
+	.id-card-name {
+		font-size: 15px;
+		font-weight: 700;
+		margin-bottom: 6px;
+	}
+
+	.id-card-fields {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 18px;
+	}
+
+	.id-card-field {
+		font-size: 12px;
+		color: var(--text-2);
+	}
+
+	.id-card-field-label {
+		display: block;
+		font-size: 10px;
+		color: var(--muted-2);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+</style>

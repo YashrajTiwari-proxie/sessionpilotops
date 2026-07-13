@@ -12,6 +12,7 @@
 	const STATUSES = ['active', 'on_leave', 'terminated'];
 	let showInvite = $state(false);
 	let inviteStep = $state<'form' | 'done'>('form');
+	let showCardSettings = $state(false);
 
 	function openInvite() {
 		inviteStep = 'form';
@@ -59,13 +60,59 @@
 		<h1 class="page-title">Employees</h1>
 		<p class="page-sub">Invite your team and manage their roles and details.</p>
 	</div>
-	<button class="btn btn-primary" onclick={openInvite}>+ Invite employee</button>
+	<div style="display: flex; gap: 8px;">
+		<button class="btn btn-ghost" onclick={() => (showCardSettings = true)}>Customize employee card</button>
+		<button class="btn btn-primary" onclick={openInvite}>+ Invite employee</button>
+	</div>
 </div>
+
+<Modal open={showCardSettings} title="Customize Employee Card" onClose={() => (showCardSettings = false)}>
+	<p class="field-hint" style="margin-bottom: 12px;">
+		This is the shared look for every employee's card, shown on their profile page.
+	</p>
+	<form
+		method="POST"
+		action="?/updateCardSettings"
+		use:enhance={() => {
+			return async ({ update }) => {
+				await update();
+			};
+		}}
+	>
+		<div class="field">
+			<label class="field-label" for="cardColor">Card color</label>
+			<input class="card-color-input" type="color" id="cardColor" name="color" value={data.cardSettings.color} />
+		</div>
+		<p class="field-label" style="margin-top: 14px; margin-bottom: 6px;">Fields to show</p>
+		<label class="card-field-toggle">
+			<input type="checkbox" name="showRole" checked={data.cardSettings.show_role} />
+			Role
+		</label>
+		<label class="card-field-toggle">
+			<input type="checkbox" name="showBranch" checked={data.cardSettings.show_branch} />
+			Branch
+		</label>
+		<label class="card-field-toggle">
+			<input type="checkbox" name="showPhone" checked={data.cardSettings.show_phone} />
+			Phone
+		</label>
+		<label class="card-field-toggle">
+			<input type="checkbox" name="showEmail" checked={data.cardSettings.show_email} />
+			Email
+		</label>
+		<label class="card-field-toggle">
+			<input type="checkbox" name="showEmployeeCode" checked={data.cardSettings.show_employee_code} />
+			Employee code
+		</label>
+		<button class="btn btn-primary" style="margin-top: 14px;" type="submit">Save</button>
+		{#if form?.cardSettingsSaved}<span class="field-hint" style="margin-left: 10px; color: var(--success);">Saved.</span>{/if}
+	</form>
+</Modal>
 
 {#if form?.error}
 	<p class={form && 'limitReached' in form && form.limitReached ? 'limit-banner' : 'field-error'} style="margin-bottom: 14px;">{form.error}</p>
 {/if}
-{#if form?.success}
+{#if form?.success && !form?.cardSettingsSaved}
 	<div class="badge success" style="display: inline-flex; margin-bottom: 14px;">Saved.</div>
 {/if}
 
@@ -308,6 +355,25 @@
 {/if}
 
 <style>
+	.card-color-input {
+		width: 60px;
+		height: 34px;
+		padding: 2px;
+		border: 1px solid var(--border-2);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		cursor: pointer;
+	}
+
+	.card-field-toggle {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 13px;
+		padding: 6px 0;
+		cursor: pointer;
+	}
+
 	.employee-list {
 		display: flex;
 		flex-direction: column;

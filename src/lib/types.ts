@@ -1,5 +1,15 @@
 export type Role = 'owner' | 'ops_manager' | 'manager' | 'supervisor' | 'employee';
 
+export interface EmployeeCardSettings {
+	restaurant_id: string;
+	color: string;
+	show_role: boolean;
+	show_branch: boolean;
+	show_phone: boolean;
+	show_email: boolean;
+	show_employee_code: boolean;
+}
+
 export type EmploymentStatus = 'active' | 'on_leave' | 'terminated';
 
 export interface Profile {
