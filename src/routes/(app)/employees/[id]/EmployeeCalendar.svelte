@@ -84,25 +84,32 @@
 		return fracFromTop(startFrac * ROW_HEIGHT, (endFrac - startFrac) * ROW_HEIGHT);
 	}
 
+	/** A session spanning midnight renders as two pieces: the start day gets clock-in→24:00, the day it ends
+	 * (or, if still open, today) gets 00:00→clock-out/now - so it never disappears from either day's view. */
 	function attendanceBlockStyle(record: Attendance, dateKey: string) {
-		const start = new Date(record.clock_in);
-		const startFrac = start.getHours() + start.getMinutes() / 60;
-		let endFrac: number;
-		if (record.clock_out) {
-			endFrac = record.clock_out.slice(0, 10) === dateKey ? (() => {
-				const end = new Date(record.clock_out as string);
-				return end.getHours() + end.getMinutes() / 60;
-			})() : 24;
-		} else if (dateKey === todayKey) {
+		const startsOnThisDay = record.clock_in.slice(0, 10) === dateKey;
+		let startFrac = 0;
+		if (startsOnThisDay) {
+			const start = new Date(record.clock_in);
+			startFrac = start.getHours() + start.getMinutes() / 60;
+		}
+
+		let endFrac = 24;
+		if (record.clock_out && record.clock_out.slice(0, 10) === dateKey) {
+			const end = new Date(record.clock_out);
+			endFrac = end.getHours() + end.getMinutes() / 60;
+		} else if (!record.clock_out && dateKey === todayKey) {
 			endFrac = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
-		} else {
-			endFrac = 24;
 		}
 		return fracFromTop(startFrac * ROW_HEIGHT, (endFrac - startFrac) * ROW_HEIGHT);
 	}
 
 	function isLive(record: Attendance) {
 		return !record.clock_out;
+	}
+
+	function isContinuationOnDay(record: Attendance, dateKey: string) {
+		return record.clock_in.slice(0, 10) !== dateKey;
 	}
 
 	function openDate(dateKey: string) {
@@ -217,6 +224,8 @@
 						<div class="attendance-block" class:live={isLive(record)} style={attendanceBlockStyle(record, selectedDate)}>
 							{#if isLive(record)}
 								Onsite now · since {formatTime(record.clock_in, timeFormat)}
+							{:else if isContinuationOnDay(record, selectedDate)}
+								Until {formatTime(record.clock_out ?? '', timeFormat)} (from previous day)
 							{:else}
 								{formatTime(record.clock_in, timeFormat)} – {record.clock_out ? formatTime(record.clock_out, timeFormat) : '—'}
 							{/if}

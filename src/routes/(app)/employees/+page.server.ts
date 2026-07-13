@@ -58,8 +58,9 @@ export const actions: Actions = {
 		}
 
 		const employeeCode = await generateEmployeeCode(supabase, profile.restaurant_id);
+		const { data: restaurant } = await supabase.from('restaurants').select('name').eq('id', profile.restaurant_id).single();
 		const { data: created, error: createError } = await getSupabaseAdmin().auth.admin.createUser({
-			email: generateInternalLoginEmail(),
+			email: generateInternalLoginEmail(fullName, restaurant?.name ?? 'restaurant'),
 			password,
 			email_confirm: true,
 			user_metadata: {

@@ -63,19 +63,26 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 		shiftsByDate.get(dateKey)?.push(shift);
 	}
 
+	// Overlapping the month range, not just clock_in within it, so a session that started
+	// the night before the month began (or is still open from a prior day) still shows up.
 	const { data: monthAttendance } = await supabase
 		.from('attendance')
 		.select('*')
 		.eq('profile_id', params.id)
-		.gte('clock_in', start.toISOString())
 		.lt('clock_in', end.toISOString())
+		.or(`clock_out.is.null,clock_out.gte.${start.toISOString()}`)
 		.order('clock_in');
 
 	const attendanceByDate = new Map<string, NonNullable<typeof monthAttendance>>();
 	for (const record of monthAttendance ?? []) {
-		const dateKey = record.clock_in.slice(0, 10);
-		if (!attendanceByDate.has(dateKey)) attendanceByDate.set(dateKey, []);
-		attendanceByDate.get(dateKey)?.push(record);
+		// A session spanning midnight (or still open) belongs on both the day it started
+		// and the day it ended/is currently at, so it doesn't vanish from the later day's view.
+		const startKey = record.clock_in.slice(0, 10);
+		const endKey = record.clock_out ? record.clock_out.slice(0, 10) : new Date().toISOString().slice(0, 10);
+		for (const dateKey of new Set([startKey, endKey])) {
+			if (!attendanceByDate.has(dateKey)) attendanceByDate.set(dateKey, []);
+			attendanceByDate.get(dateKey)?.push(record);
+		}
 	}
 	const isCheckedInNow = (monthAttendance ?? []).some((a) => a.clock_out === null);
 

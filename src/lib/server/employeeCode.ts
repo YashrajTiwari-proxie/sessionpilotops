@@ -26,14 +26,26 @@ export async function generateEmployeeCode(supabase: SupabaseClient, restaurantI
 	return `EMP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 }
 
+function slugify(value: string): string {
+	return value
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
 /**
  * Employees created without a real email still need a value for Supabase
- * Auth's required email field - this generates an opaque, internal-only one
- * that's never shown or used for anything but signing in. Uniqueness is
- * enforced by Supabase itself (auth.users.email is unique); the randomness
- * here just makes a collision astronomically unlikely.
+ * Auth's required email field - this generates an internal-only one that's
+ * never shown or used for anything but signing in. Built from the employee's
+ * name and restaurant so it's at least legible if a manager ever spots it
+ * (e.g. in the Supabase dashboard), with a short random suffix guaranteeing
+ * uniqueness (auth.users.email is unique) even if two employees share a name.
  */
-export function generateInternalLoginEmail(): string {
-	const random = crypto.randomUUID().replace(/-/g, '').slice(0, 20);
-	return `staff-${random}@employees.sessionpilot.internal`;
+export function generateInternalLoginEmail(fullName: string, restaurantName: string): string {
+	const nameSlug = slugify(fullName) || 'staff';
+	const restaurantSlug = slugify(restaurantName) || 'restaurant';
+	const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 6);
+	return `${nameSlug}.${restaurantSlug}.${suffix}@employees.sessionpilot.internal`;
 }
