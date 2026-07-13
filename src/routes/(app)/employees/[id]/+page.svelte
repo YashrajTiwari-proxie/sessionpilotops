@@ -362,12 +362,21 @@
 				<p class="field-hint" style="margin-top: 2px;">
 					{data.workedDays} day{data.workedDays === 1 ? '' : 's'}{#if data.overtimeMinutes > 0} · {(data.overtimeMinutes / 60).toFixed(1)}h overtime{/if}
 				</p>
+				{#if data.isCheckedInNow}
+					<p style="margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--success);">🟢 Onsite now</p>
+				{/if}
 			</div>
 		</div>
 
 		<div class="card">
 			<div class="card-body" style="padding: 10px;">
-				<EmployeeCalendar shiftsByDate={data.shiftsByDate} calendarMonth={data.calendarMonth} timeFormat={data.restaurant?.time_format ?? '24h'} />
+				<EmployeeCalendar
+					shiftsByDate={data.shiftsByDate}
+					attendanceByDate={data.attendanceByDate}
+					isCheckedInNow={data.isCheckedInNow}
+					calendarMonth={data.calendarMonth}
+					timeFormat={data.restaurant?.time_format ?? '24h'}
+				/>
 			</div>
 		</div>
 	</div>

@@ -63,6 +63,22 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 		shiftsByDate.get(dateKey)?.push(shift);
 	}
 
+	const { data: monthAttendance } = await supabase
+		.from('attendance')
+		.select('*')
+		.eq('profile_id', params.id)
+		.gte('clock_in', start.toISOString())
+		.lt('clock_in', end.toISOString())
+		.order('clock_in');
+
+	const attendanceByDate = new Map<string, NonNullable<typeof monthAttendance>>();
+	for (const record of monthAttendance ?? []) {
+		const dateKey = record.clock_in.slice(0, 10);
+		if (!attendanceByDate.has(dateKey)) attendanceByDate.set(dateKey, []);
+		attendanceByDate.get(dateKey)?.push(record);
+	}
+	const isCheckedInNow = (monthAttendance ?? []).some((a) => a.clock_out === null);
+
 	const { rows: payrollRows } = await loadPayroll(supabase, { start, end, profileId: params.id });
 	const worked = payrollRows[0] ?? null;
 
@@ -157,6 +173,8 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 		shiftsByDate: Object.fromEntries(shiftsByDate),
 		cardSettings,
 		loginEmail,
+		attendanceByDate: Object.fromEntries(attendanceByDate),
+		isCheckedInNow,
 		workedMinutes: worked?.minutes ?? 0,
 		workedDays: worked?.days ?? 0,
 		overtimeMinutes: worked?.overtimeMinutes ?? 0

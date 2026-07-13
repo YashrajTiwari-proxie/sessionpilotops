@@ -2,14 +2,18 @@
 	import { enhance } from '$app/forms';
 	import Modal from '$lib/components/Modal.svelte';
 	import { formatTime } from '$lib/time';
-	import type { Shift } from '$lib/types';
+	import type { Shift, Attendance } from '$lib/types';
 
 	let {
 		shiftsByDate,
+		attendanceByDate,
+		isCheckedInNow = false,
 		calendarMonth,
 		timeFormat = '24h'
 	}: {
 		shiftsByDate: Record<string, Shift[]>;
+		attendanceByDate: Record<string, Attendance[]>;
+		isCheckedInNow?: boolean;
 		calendarMonth: string;
 		timeFormat?: '24h' | '12h';
 	} = $props();
@@ -21,8 +25,17 @@
 	let editingShiftId = $state<string | null>(null);
 	let addingNew = $state(false);
 	let showQuickAdd = $state(false);
+	let now = $state(new Date());
 
 	const todayKey = new Date().toISOString().slice(0, 10);
+
+	$effect(() => {
+		if (selectedDate !== todayKey) return;
+		const hasOpenToday = (attendanceByDate[selectedDate] ?? []).some((a) => !a.clock_out);
+		if (!hasOpenToday) return;
+		const t = setInterval(() => (now = new Date()), 30000);
+		return () => clearInterval(t);
+	});
 
 	function shiftMonthKey(monthKey: string, delta: number) {
 		const [y, m] = monthKey.split('-').map(Number);
@@ -46,6 +59,7 @@
 	let monthLabel = $derived(new Date(`${calendarMonth}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
 
 	let selectedShifts = $derived(selectedDate ? shiftsByDate[selectedDate] ?? [] : []);
+	let selectedAttendance = $derived(selectedDate ? attendanceByDate[selectedDate] ?? [] : []);
 	let selectedDateLabel = $derived(
 		selectedDate ? new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : ''
 	);
@@ -53,6 +67,10 @@
 	function timeInputValue(iso: string) {
 		const d = new Date(iso);
 		return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+	}
+
+	function fracFromTop(top: number, height: number) {
+		return `top: ${top}px; height: ${Math.max(height, 20)}px;`;
 	}
 
 	function blockStyle(shift: Shift, dateKey: string) {
@@ -63,9 +81,28 @@
 			const end = new Date(shift.end_time);
 			endFrac = end.getHours() + end.getMinutes() / 60;
 		}
-		const top = startFrac * ROW_HEIGHT;
-		const height = Math.max((endFrac - startFrac) * ROW_HEIGHT, 20);
-		return `top: ${top}px; height: ${height}px;`;
+		return fracFromTop(startFrac * ROW_HEIGHT, (endFrac - startFrac) * ROW_HEIGHT);
+	}
+
+	function attendanceBlockStyle(record: Attendance, dateKey: string) {
+		const start = new Date(record.clock_in);
+		const startFrac = start.getHours() + start.getMinutes() / 60;
+		let endFrac: number;
+		if (record.clock_out) {
+			endFrac = record.clock_out.slice(0, 10) === dateKey ? (() => {
+				const end = new Date(record.clock_out as string);
+				return end.getHours() + end.getMinutes() / 60;
+			})() : 24;
+		} else if (dateKey === todayKey) {
+			endFrac = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+		} else {
+			endFrac = 24;
+		}
+		return fracFromTop(startFrac * ROW_HEIGHT, (endFrac - startFrac) * ROW_HEIGHT);
+	}
+
+	function isLive(record: Attendance) {
+		return !record.clock_out;
 	}
 
 	function openDate(dateKey: string) {
@@ -96,9 +133,18 @@
 			<div class="cal-cell cal-cell-empty"></div>
 		{:else}
 			{@const shifts = shiftsByDate[cell.dateKey] ?? []}
-			<button class="cal-cell" class:today={cell.dateKey === todayKey} type="button" onclick={() => openDate(cell.dateKey)}>
+			{@const attendance = attendanceByDate[cell.dateKey] ?? []}
+			<button
+				class="cal-cell"
+				class:today={cell.dateKey === todayKey}
+				class:live-now={cell.dateKey === todayKey && isCheckedInNow}
+				type="button"
+				onclick={() => openDate(cell.dateKey)}
+			>
 				<span class="cal-day-num">{cell.day}</span>
-				{#if shifts.length > 0}
+				{#if attendance.length > 0}
+					<span class="cal-shift-dot worked"></span>
+				{:else if shifts.length > 0}
 					<span class="cal-shift-dot"></span>
 				{/if}
 			</button>
@@ -138,6 +184,15 @@
 
 <Modal open={selectedDate !== null} title={selectedDateLabel} onClose={closeModal}>
 	{#if selectedDate}
+		{#if selectedAttendance.some(isLive)}
+			<div class="onsite-banner">🟢 Onsite now</div>
+		{/if}
+
+		<div class="block-legend">
+			<span class="legend-item"><span class="legend-swatch shift"></span> Scheduled</span>
+			<span class="legend-item"><span class="legend-swatch worked"></span> Worked</span>
+		</div>
+
 		<div class="day-grid-scroll">
 			<div class="day-grid" style={`--row-h: ${ROW_HEIGHT}px;`}>
 				{#each Array(24) as _, h}
@@ -157,6 +212,15 @@
 						>
 							{formatTime(shift.start_time, timeFormat)} – {formatTime(shift.end_time, timeFormat)}
 						</button>
+					{/each}
+					{#each selectedAttendance as record (record.id)}
+						<div class="attendance-block" class:live={isLive(record)} style={attendanceBlockStyle(record, selectedDate)}>
+							{#if isLive(record)}
+								Onsite now · since {formatTime(record.clock_in, timeFormat)}
+							{:else}
+								{formatTime(record.clock_in, timeFormat)} – {record.clock_out ? formatTime(record.clock_out, timeFormat) : '—'}
+							{/if}
+						</div>
 					{/each}
 				</div>
 			</div>
@@ -301,6 +365,21 @@
 		border-color: var(--primary-dark);
 	}
 
+	.cal-cell.live-now {
+		border-color: var(--success);
+		box-shadow: 0 0 0 0 rgba(26, 158, 78, 0.5);
+		animation: cal-pulse 1.6s infinite;
+	}
+
+	@keyframes cal-pulse {
+		0% {
+			box-shadow: 0 0 0 0 rgba(26, 158, 78, 0.5);
+		}
+		100% {
+			box-shadow: 0 0 0 4px rgba(26, 158, 78, 0);
+		}
+	}
+
 	.cal-day-num {
 		font-size: 9.5px;
 		font-weight: 600;
@@ -311,6 +390,10 @@
 		height: 4px;
 		border-radius: 50%;
 		background: var(--primary-dark);
+	}
+
+	.cal-shift-dot.worked {
+		background: var(--success);
 	}
 
 	.cal-add-btn {
@@ -351,11 +434,11 @@
 
 	.shift-block {
 		position: absolute;
-		left: 4px;
-		right: 4px;
+		left: 2px;
+		width: calc(50% - 4px);
 		border-radius: 6px;
-		padding: 3px 8px;
-		font-size: 11px;
+		padding: 3px 6px;
+		font-size: 10.5px;
 		font-weight: 600;
 		text-align: left;
 		background: var(--primary-soft);
@@ -368,6 +451,72 @@
 	.shift-block.selected {
 		background: var(--primary-dark);
 		color: #fff;
+	}
+
+	.attendance-block {
+		position: absolute;
+		left: calc(50% + 2px);
+		width: calc(50% - 4px);
+		border-radius: 6px;
+		padding: 3px 6px;
+		font-size: 10.5px;
+		font-weight: 600;
+		text-align: left;
+		background: #e5f7ec;
+		border: 1px solid var(--success);
+		color: var(--success);
+		overflow: hidden;
+	}
+
+	.attendance-block.live {
+		box-shadow: 0 0 0 0 rgba(26, 158, 78, 0.45);
+		animation: attendance-pulse 1.8s infinite;
+	}
+
+	@keyframes attendance-pulse {
+		0% {
+			box-shadow: 0 0 0 0 rgba(26, 158, 78, 0.45);
+		}
+		100% {
+			box-shadow: 0 0 0 3px rgba(26, 158, 78, 0);
+		}
+	}
+
+	.onsite-banner {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--success);
+		background: #e5f7ec;
+		border-radius: var(--radius-sm);
+		padding: 6px 10px;
+		margin-bottom: 8px;
+	}
+
+	.block-legend {
+		display: flex;
+		gap: 12px;
+		margin-bottom: 6px;
+	}
+
+	.legend-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 11px;
+		color: var(--muted);
+	}
+
+	.legend-swatch {
+		width: 9px;
+		height: 9px;
+		border-radius: 3px;
+		background: var(--primary-soft);
+		border: 1px solid var(--primary-dark);
+	}
+
+	.legend-swatch.worked {
+		background: #e5f7ec;
+		border-color: var(--success);
 	}
 
 	.shift-edit-form {
