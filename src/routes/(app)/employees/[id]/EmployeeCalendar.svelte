@@ -20,6 +20,7 @@
 	let selectedDate = $state<string | null>(null);
 	let editingShiftId = $state<string | null>(null);
 	let addingNew = $state(false);
+	let showQuickAdd = $state(false);
 
 	const todayKey = new Date().toISOString().slice(0, 10);
 
@@ -81,14 +82,14 @@
 </script>
 
 <div class="cal-header">
-	<a class="btn btn-ghost" href={`?month=${shiftMonthKey(calendarMonth, -1)}`}>←</a>
+	<a class="btn btn-ghost cal-nav-btn" href={`?month=${shiftMonthKey(calendarMonth, -1)}`}>←</a>
 	<span class="cal-month-label">{monthLabel}</span>
-	<a class="btn btn-ghost" href={`?month=${shiftMonthKey(calendarMonth, 1)}`}>→</a>
+	<a class="btn btn-ghost cal-nav-btn" href={`?month=${shiftMonthKey(calendarMonth, 1)}`}>→</a>
 </div>
 
 <div class="cal-grid">
 	{#each WEEKDAY_LABELS as label}
-		<div class="cal-weekday">{label}</div>
+		<div class="cal-weekday">{label[0]}</div>
 	{/each}
 	{#each monthCells as cell}
 		{#if cell === null}
@@ -98,15 +99,42 @@
 			<button class="cal-cell" class:today={cell.dateKey === todayKey} type="button" onclick={() => openDate(cell.dateKey)}>
 				<span class="cal-day-num">{cell.day}</span>
 				{#if shifts.length > 0}
-					<span class="cal-shift-chip">{formatTime(shifts[0].start_time, timeFormat)}</span>
-					{#if shifts.length > 1}
-						<span class="cal-shift-more">+{shifts.length - 1}</span>
-					{/if}
+					<span class="cal-shift-dot"></span>
 				{/if}
 			</button>
 		{/if}
 	{/each}
 </div>
+
+<button class="btn btn-ghost cal-add-btn" type="button" onclick={() => (showQuickAdd = true)}>+ Add shift</button>
+
+<Modal open={showQuickAdd} title="Add Shift" onClose={() => (showQuickAdd = false)}>
+	<form
+		method="POST"
+		action="?/addShift"
+		use:enhance={() => {
+			return async ({ update }) => {
+				await update();
+				showQuickAdd = false;
+			};
+		}}
+		class="shift-edit-form"
+	>
+		<div class="field" style="margin-top: 0; flex: 1 1 100%;">
+			<label class="field-label" for="quick-date">Date</label>
+			<input class="field-input" type="date" id="quick-date" name="date" required />
+		</div>
+		<div class="field" style="margin-top: 0;">
+			<label class="field-label" for="quick-start">Start</label>
+			<input class="field-input" type="time" id="quick-start" name="startTime" required />
+		</div>
+		<div class="field" style="margin-top: 0;">
+			<label class="field-label" for="quick-end">End</label>
+			<input class="field-input" type="time" id="quick-end" name="endTime" required />
+		</div>
+		<button class="btn btn-primary" type="submit">Add</button>
+	</form>
+</Modal>
 
 <Modal open={selectedDate !== null} title={selectedDateLabel} onClose={closeModal}>
 	{#if selectedDate}
@@ -212,31 +240,37 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 14px;
-		margin-bottom: 10px;
+		gap: 8px;
+		margin-bottom: 6px;
+	}
+
+	.cal-nav-btn {
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		font-size: 11px;
 	}
 
 	.cal-month-label {
-		font-size: 13px;
+		font-size: 11px;
 		font-weight: 600;
-		min-width: 140px;
+		min-width: 90px;
 		text-align: center;
 	}
 
 	.cal-grid {
 		display: grid;
 		grid-template-columns: repeat(7, 1fr);
-		gap: 4px;
+		gap: 2px;
 	}
 
 	.cal-weekday {
-		font-size: 10px;
+		font-size: 8.5px;
 		font-weight: 600;
 		color: var(--muted-2);
 		text-align: center;
 		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		padding-bottom: 4px;
+		padding-bottom: 2px;
 	}
 
 	.cal-cell {
@@ -245,16 +279,16 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
-		border: 1px solid var(--border-2);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
+		gap: 1px;
+		border: 1px solid transparent;
+		border-radius: 5px;
+		background: var(--surface-2);
 		cursor: pointer;
-		padding: 2px;
+		padding: 0;
 	}
 
 	.cal-cell:hover {
-		background: var(--surface-2);
+		background: var(--primary-soft);
 	}
 
 	.cal-cell-empty {
@@ -268,19 +302,22 @@
 	}
 
 	.cal-day-num {
+		font-size: 9.5px;
+		font-weight: 600;
+	}
+
+	.cal-shift-dot {
+		width: 4px;
+		height: 4px;
+		border-radius: 50%;
+		background: var(--primary-dark);
+	}
+
+	.cal-add-btn {
+		width: 100%;
+		margin-top: 8px;
 		font-size: 11px;
-		font-weight: 600;
-	}
-
-	.cal-shift-chip {
-		font-size: 9px;
-		color: var(--primary-dark);
-		font-weight: 600;
-	}
-
-	.cal-shift-more {
-		font-size: 8px;
-		color: var(--muted);
+		height: 28px;
 	}
 
 	.day-grid-scroll {

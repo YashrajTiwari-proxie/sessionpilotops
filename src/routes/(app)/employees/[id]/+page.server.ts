@@ -3,6 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
 import { getSupabaseAdmin } from '$lib/server/supabaseAdmin';
 import { loadEmployeeCardSettings } from '$lib/server/employeeCard';
+import { loadPayroll } from '$lib/server/payroll';
 import { CONTRACT_TYPES, getContractType, allFields } from '$lib/contractTypes';
 
 function canonicalizeContractData(raw: Record<string, unknown> | null | undefined, fields: ReturnType<typeof allFields>) {
@@ -61,6 +62,9 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 		if (!shiftsByDate.has(dateKey)) shiftsByDate.set(dateKey, []);
 		shiftsByDate.get(dateKey)?.push(shift);
 	}
+
+	const { rows: payrollRows } = await loadPayroll(supabase, { start, end, profileId: params.id });
+	const worked = payrollRows[0] ?? null;
 
 	const { data: documents } = await supabase
 		.from('employee_documents')
@@ -152,7 +156,10 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase }, 
 		calendarMonth: monthKey,
 		shiftsByDate: Object.fromEntries(shiftsByDate),
 		cardSettings,
-		loginEmail
+		loginEmail,
+		workedMinutes: worked?.minutes ?? 0,
+		workedDays: worked?.days ?? 0,
+		overtimeMinutes: worked?.overtimeMinutes ?? 0
 	};
 };
 

@@ -90,6 +90,9 @@
 	</div>
 {/if}
 
+<div class="profile-grid">
+<div class="profile-main">
+
 <div class="card" style="margin-bottom: 20px;">
 	<div class="card-header"><span class="card-title">Personal Info</span></div>
 	<div class="card-body" style="display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
@@ -99,13 +102,6 @@
 </div>
 
 {#if data.canManage}
-	<div class="card" style="margin-bottom: 20px;">
-		<div class="card-header"><span class="card-title">Schedule</span></div>
-		<div class="card-body">
-			<EmployeeCalendar shiftsByDate={data.shiftsByDate} calendarMonth={data.calendarMonth} timeFormat={data.restaurant?.time_format ?? '24h'} />
-		</div>
-	</div>
-
 	<div class="card" style="margin-bottom: 20px;">
 		<div class="card-header"><span class="card-title">Pay & Time Clock</span></div>
 		<div class="card-body">
@@ -352,7 +348,56 @@
 	</div>
 </div>
 
+</div>
+
+{#if data.canManage}
+	<div class="profile-sidebar">
+		<div class="card" style="margin-bottom: 12px;">
+			<div class="card-body" style="padding: 12px 14px;">
+				<p class="stat-label" style="margin-bottom: 6px;">Hours Worked ({data.calendarMonth})</p>
+				<div style="display: flex; align-items: baseline; gap: 5px;">
+					<span class="hero-number" style="font-size: 22px;">{(data.workedMinutes / 60).toFixed(1)}</span>
+					<span style="font-size: 11px; color: var(--muted);">hrs</span>
+				</div>
+				<p class="field-hint" style="margin-top: 2px;">
+					{data.workedDays} day{data.workedDays === 1 ? '' : 's'}{#if data.overtimeMinutes > 0} · {(data.overtimeMinutes / 60).toFixed(1)}h overtime{/if}
+				</p>
+			</div>
+		</div>
+
+		<div class="card">
+			<div class="card-body" style="padding: 10px;">
+				<EmployeeCalendar shiftsByDate={data.shiftsByDate} calendarMonth={data.calendarMonth} timeFormat={data.restaurant?.time_format ?? '24h'} />
+			</div>
+		</div>
+	</div>
+{/if}
+
+</div>
+
 <style>
+	.profile-grid {
+		display: grid;
+		grid-template-columns: 1fr 220px;
+		gap: 20px;
+		align-items: start;
+	}
+
+	.profile-sidebar {
+		position: sticky;
+		top: 16px;
+	}
+
+	@media (max-width: 880px) {
+		.profile-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.profile-sidebar {
+			position: static;
+		}
+	}
+
 	.employee-id-card {
 		margin-bottom: 20px;
 		border-left: 5px solid var(--card-accent, var(--primary));
