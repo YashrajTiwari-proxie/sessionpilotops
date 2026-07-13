@@ -2,9 +2,17 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
 
-export const load: PageServerLoad = async ({ locals: { supabase, user }, parent }) => {
+function defaultReportRange() {
+	const end = new Date();
+	const start = new Date(end);
+	start.setDate(start.getDate() - 6);
+	return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
+}
+
+export const load: PageServerLoad = async ({ url, locals: { supabase, user }, parent }) => {
 	const { profile } = await parent();
 	const canManage = profile && ['owner', 'ops_manager', 'manager', 'supervisor'].includes(profile.role);
+	const canForceClockOut = profile && ['owner', 'ops_manager', 'manager'].includes(profile.role);
 
 	const openRecordRes = user
 		? await supabase.from('attendance').select('*').eq('profile_id', user.id).is('clock_out', null).maybeSingle()
@@ -16,21 +24,48 @@ export const load: PageServerLoad = async ({ locals: { supabase, user }, parent 
 	const checkinMethod = (myBranchRes.data?.checkin_method ?? 'pin') as 'pin' | 'qr';
 	const myBranchName = myBranchRes.data?.name ?? null;
 
-	const historyQuery = supabase
-		.from('attendance')
-		.select('*, profiles(full_name)')
-		.order('clock_in', { ascending: false })
-		.limit(50);
-
+	// Managers get the filterable report below instead of a flat unfiltered list.
+	let history: any[] = [];
 	if (!canManage && user) {
-		historyQuery.eq('profile_id', user.id);
+		const { data } = await supabase
+			.from('attendance')
+			.select('*, profiles(full_name)')
+			.eq('profile_id', user.id)
+			.order('clock_in', { ascending: false })
+			.limit(50);
+		history = data ?? [];
 	}
-
-	const { data: history } = await historyQuery;
 
 	const branchesRes = canManage && profile?.restaurant_id
 		? await supabase.from('branches').select('id, name, kiosk_token').eq('restaurant_id', profile.restaurant_id).order('name')
 		: { data: [] };
+
+	let onSiteNow: any[] = [];
+	let reportRows: any[] = [];
+	const defaultRange = defaultReportRange();
+	const reportStart = url.searchParams.get('start') || defaultRange.start;
+	const reportEnd = url.searchParams.get('end') || defaultRange.end;
+	const reportBranchId = url.searchParams.get('branch') || '';
+
+	if (canManage) {
+		const reportEndBoundary = new Date(`${reportEnd}T00:00:00`);
+		reportEndBoundary.setDate(reportEndBoundary.getDate() + 1);
+
+		let reportQuery = supabase
+			.from('attendance')
+			.select('*, profiles(full_name, employee_code), branches(name)')
+			.gte('clock_in', `${reportStart}T00:00:00`)
+			.lt('clock_in', reportEndBoundary.toISOString())
+			.order('clock_in', { ascending: false });
+		if (reportBranchId) reportQuery = reportQuery.eq('branch_id', reportBranchId);
+
+		const [onSiteRes, reportRes] = await Promise.all([
+			supabase.from('attendance').select('*, profiles(full_name), branches(name)').is('clock_out', null).order('clock_in'),
+			reportQuery
+		]);
+		onSiteNow = onSiteRes.data ?? [];
+		reportRows = reportRes.data ?? [];
+	}
 
 	// Own hours this week (Monday-based) for the summary tiles.
 	const weekStart = new Date();
@@ -57,13 +92,19 @@ export const load: PageServerLoad = async ({ locals: { supabase, user }, parent 
 
 	return {
 		openRecord: openRecordRes.data,
-		history: history ?? [],
+		history,
 		canManage,
+		canForceClockOut,
 		weekMinutes,
 		weekDays,
 		branches: branchesRes.data ?? [],
 		checkinMethod,
-		myBranchName
+		myBranchName,
+		onSiteNow,
+		reportRows,
+		reportStart,
+		reportEnd,
+		reportBranchId
 	};
 };
 
@@ -117,6 +158,24 @@ export const actions: Actions = {
 
 		const formData = await request.formData();
 		const id = String(formData.get('id') ?? '');
+
+		const { error: updateError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', id);
+		if (updateError) return fail(400, { error: updateError.message });
+		return { success: true };
+	},
+
+	// A manager clocking someone else out (e.g. they forgot) - deliberately separate from the
+	// self-service clockOut above, which enforces the *caller's own* branch QR requirement; that
+	// check doesn't make sense for an admin override on someone else's record.
+	forceClockOut: async ({ request, locals: { supabase, user } }) => {
+		const viewer = await loadOwnProfile(supabase, user);
+		if (!viewer || !['owner', 'ops_manager', 'manager'].includes(viewer.role)) {
+			return fail(403, { error: 'Only managers can clock someone else out.' });
+		}
+
+		const formData = await request.formData();
+		const id = String(formData.get('id') ?? '');
+		if (!id) return fail(400, { error: 'Missing attendance record.' });
 
 		const { error: updateError } = await supabase.from('attendance').update({ clock_out: new Date().toISOString() }).eq('id', id);
 		if (updateError) return fail(400, { error: updateError.message });
