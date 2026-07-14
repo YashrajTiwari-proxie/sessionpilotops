@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
+import { updateTaskStatus } from '$lib/server/tasks';
 
 export const load: PageServerLoad = async ({ locals: { supabase }, parent }) => {
 	const { profile } = await parent();
@@ -64,8 +65,8 @@ export const actions: Actions = {
 		const id = String(formData.get('id') ?? '');
 		const status = String(formData.get('status') ?? '');
 
-		const { error: updateError } = await supabase.from('tasks').update({ status }).eq('id', id);
-		if (updateError) return fail(400, { error: updateError.message });
+		const result = await updateTaskStatus(supabase, id, status);
+		if ('error' in result) return fail(result.status, { error: result.error });
 		return { success: true };
 	},
 

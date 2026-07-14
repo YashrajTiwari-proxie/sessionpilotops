@@ -1,9 +1,20 @@
 import { createServerClient } from '@supabase/ssr';
-import { type Handle, redirect } from '@sveltejs/kit';
+import { createClient } from '@supabase/supabase-js';
+import { type Handle, json, redirect } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$env/static/public';
 
-const PUBLIC_PATH_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth', '/kiosk'];
+const PUBLIC_PATH_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth', '/kiosk', '/api/mobile/auth'];
+const MOBILE_API_PREFIX = '/api/mobile';
+
+// The Tauri mobile app has no cookie jar shared with this server, so its
+// requests carry a bearer token instead - and its origin (tauri://localhost
+// or similar) isn't the site's own, so its cross-origin requests need CORS.
+const CORS_HEADERS = {
+	'Access-Control-Allow-Origin': '*',
+	'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+	'Access-Control-Allow-Headers': 'Authorization, Content-Type'
+};
 
 const SETUP_NEEDED_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Setup needed - SessionPilot OPS</title>
@@ -25,6 +36,30 @@ const checkConfig: Handle = async ({ event, resolve }) => {
 };
 
 const attachSupabase: Handle = async ({ event, resolve }) => {
+	const authHeader = event.request.headers.get('authorization');
+	const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice('Bearer '.length) : null;
+
+	// Mobile requests authenticate via a bearer token rather than cookies - use
+	// a plain (non-cookie) client scoped to that token instead of the ssr
+	// cookie client below, so RLS still evaluates auth.uid() from the JWT.
+	if (bearerToken && event.url.pathname.startsWith(MOBILE_API_PREFIX)) {
+		event.locals.supabase = createClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
+			global: { headers: { Authorization: `Bearer ${bearerToken}` } },
+			auth: { persistSession: false, autoRefreshToken: false }
+		});
+
+		event.locals.safeGetSession = async () => {
+			const {
+				data: { user },
+				error
+			} = await event.locals.supabase.auth.getUser(bearerToken);
+			if (error || !user) return { session: null, user: null };
+			return { session: null, user };
+		};
+
+		return resolve(event);
+	}
+
 	event.locals.supabase = createServerClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
 		cookies: {
 			getAll: () => event.cookies.getAll(),
@@ -65,17 +100,37 @@ const authGuard: Handle = async ({ event, resolve }) => {
 	event.locals.session = session;
 	event.locals.user = user;
 
+	const isMobileApi = event.url.pathname.startsWith(MOBILE_API_PREFIX);
 	const isPublicPath = PUBLIC_PATH_PREFIXES.some((prefix) => event.url.pathname.startsWith(prefix));
 
-	if (!session && !isPublicPath) {
+	if (!user && !isPublicPath) {
+		if (isMobileApi) {
+			return json({ error: 'Not authenticated' }, { status: 401 });
+		}
 		redirect(303, '/login');
 	}
 
-	if (session && (event.url.pathname === '/login' || event.url.pathname === '/signup')) {
+	if (user && (event.url.pathname === '/login' || event.url.pathname === '/signup')) {
 		redirect(303, '/dashboard');
 	}
 
 	return resolve(event);
 };
 
-export const handle: Handle = sequence(checkConfig, attachSupabase, authGuard);
+const corsForMobileApi: Handle = async ({ event, resolve }) => {
+	if (!event.url.pathname.startsWith(MOBILE_API_PREFIX)) {
+		return resolve(event);
+	}
+
+	if (event.request.method === 'OPTIONS') {
+		return new Response(null, { status: 204, headers: CORS_HEADERS });
+	}
+
+	const response = await resolve(event);
+	for (const [key, value] of Object.entries(CORS_HEADERS)) {
+		response.headers.set(key, value);
+	}
+	return response;
+};
+
+export const handle: Handle = sequence(checkConfig, corsForMobileApi, attachSupabase, authGuard);

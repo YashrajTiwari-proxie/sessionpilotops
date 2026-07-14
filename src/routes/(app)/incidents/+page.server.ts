@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { loadOwnProfile } from '$lib/server/profile';
+import { reportIncident } from '$lib/server/incidents';
 
 const TRIAGE_ROLES = ['owner', 'ops_manager', 'manager', 'supervisor'];
 
@@ -39,9 +40,6 @@ export const load: PageServerLoad = async ({ locals: { supabase }, parent }) => 
 export const actions: Actions = {
 	report: async ({ request, locals: { supabase, user } }) => {
 		const profile = await loadOwnProfile(supabase, user);
-		if (!profile?.restaurant_id || !user) {
-			return fail(400, { error: 'No restaurant found for your account.' });
-		}
 
 		const formData = await request.formData();
 		const type = String(formData.get('type') ?? 'incident');
@@ -50,25 +48,15 @@ export const actions: Actions = {
 		const description = String(formData.get('description') ?? '').trim();
 		const photo = formData.get('photo') as File | null;
 
-		if (!description) return fail(400, { error: 'Describe what happened.' });
-
 		let photoPath: string | null = null;
-		if (photo && photo.size > 0) {
+		if (profile?.restaurant_id && photo && photo.size > 0) {
 			photoPath = `${profile.restaurant_id}/${Date.now()}-${photo.name}`;
 			const { error: uploadError } = await supabase.storage.from('incident-photos').upload(photoPath, photo);
 			if (uploadError) return fail(400, { error: uploadError.message });
 		}
 
-		const { error: insertError } = await supabase.from('incidents').insert({
-			restaurant_id: profile.restaurant_id,
-			branch_id: branchId || null,
-			type,
-			severity,
-			description,
-			photo_path: photoPath,
-			reported_by: user.id
-		});
-		if (insertError) return fail(400, { error: insertError.message });
+		const result = await reportIncident(supabase, user, profile, { type, severity, branchId, description, photoPath });
+		if ('error' in result) return fail(result.status, { error: result.error });
 		return { success: true };
 	},
 
