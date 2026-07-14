@@ -35,21 +35,37 @@ export const auth = {
 	},
 
 	async init() {
-		const supabase = await getSupabase();
-		const { data } = await supabase.auth.getSession();
-		session = data.session;
-		user = data.session?.user ?? null;
+		try {
+			const supabase = await getSupabase();
+			const { data } = await supabase.auth.getSession();
+			session = data.session;
+			user = data.session?.user ?? null;
 
-		if (session) {
-			await loadBootstrap();
+			if (session) {
+				try {
+					await loadBootstrap();
+				} catch (err) {
+					// A failure here (expired/invalid persisted session, a
+					// transient network error, etc.) must never leave the app
+					// stuck on the boot screen forever with no way to recover -
+					// fall back to a signed-out state so the user lands on the
+					// login screen instead of an infinite "Loading...".
+					console.error('[auth] bootstrap load failed, signing out', err);
+					await supabase.auth.signOut().catch(() => {});
+					session = null;
+					user = null;
+					bootstrap = null;
+				}
+			}
+
+			supabase.auth.onAuthStateChange((_event, newSession) => {
+				session = newSession;
+				user = newSession?.user ?? null;
+				if (!newSession) bootstrap = null;
+			});
+		} finally {
+			initializing = false;
 		}
-		initializing = false;
-
-		supabase.auth.onAuthStateChange((_event, newSession) => {
-			session = newSession;
-			user = newSession?.user ?? null;
-			if (!newSession) bootstrap = null;
-		});
 	},
 
 	async login(identifier: string, password: string) {
@@ -60,7 +76,15 @@ export const auth = {
 
 		session = result.session;
 		user = result.session.user;
-		await loadBootstrap();
+
+		try {
+			await loadBootstrap();
+		} catch (err) {
+			// Auth itself succeeded - don't fail the whole login over a
+			// bootstrap hiccup right after. Screens that need it will just
+			// render without profile/restaurant data until the next load.
+			console.error('[auth] bootstrap load failed after login', err);
+		}
 	},
 
 	async logout() {

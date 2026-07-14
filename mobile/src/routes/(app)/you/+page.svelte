@@ -4,6 +4,7 @@
 	import { filterByFeatures } from '$shared/nav';
 
 	const MORE_ITEMS = [
+		{ href: '/announcements', label: 'Announcements', featureKey: 'announcements' },
 		{ href: '/attendance', label: 'Attendance', featureKey: 'attendance' },
 		{ href: '/food-safety', label: 'Food Safety', featureKey: 'food_safety' },
 		{ href: '/incidents', label: 'Report an Incident', featureKey: 'incidents' },
