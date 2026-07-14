@@ -40,79 +40,40 @@
 	}
 </script>
 
-<div class="screen">
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if data}
-		<h1>{data.course.title}</h1>
-		{#if data.course.description}<p class="muted">{data.course.description}</p>{/if}
+<a href="/training" class="back-link">← Training</a>
 
-		<ul class="list">
-			{#each data.lessons as lesson (lesson.id)}
-				<li class="card row">
-					<div class="body">
-						<strong>{lesson.title}</strong>
-						<a class="link" href={lesson.video_url} target="_blank" rel="noreferrer">Watch video</a>
-					</div>
-					<button class="check" class:done={isComplete(lesson.id)} disabled={busyId === lesson.id} onclick={() => toggle(lesson)} aria-label="Toggle complete">
-						{#if isComplete(lesson.id)}✓{/if}
-					</button>
-				</li>
-			{/each}
-		</ul>
-	{/if}
-</div>
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if data}
+	<div class="page-header">
+		<div>
+			<h1 class="page-title">{data.course.title}</h1>
+			{#if data.course.description}<p class="page-sub">{data.course.description}</p>{/if}
+		</div>
+	</div>
+
+	<div class="card">
+		{#each data.lessons as lesson (lesson.id)}
+			<div class="list-row">
+				<div>
+					<p class="row-title">{lesson.title}</p>
+					<a class="row-meta" style="color: var(--primary-dark);" href={lesson.video_url} target="_blank" rel="noreferrer">Watch video</a>
+				</div>
+				<button class="check" class:done={isComplete(lesson.id)} disabled={busyId === lesson.id} onclick={() => toggle(lesson)} aria-label="Toggle complete">
+					{#if isComplete(lesson.id)}✓{/if}
+				</button>
+			</div>
+		{/each}
+	</div>
+{/if}
 
 <style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-	}
-	.card.row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-	}
-	.body {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-	.link {
-		font-size: 13px;
-		color: var(--primary-dark, #111);
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-		margin: 0;
-	}
 	.check {
 		width: 26px;
 		height: 26px;
 		border-radius: 999px;
-		border: 1.5px solid var(--border, #ccc);
-		background: var(--surface, #fff);
+		border: 1.5px solid var(--border);
+		background: var(--surface);
 		flex: 0 0 auto;
 		color: #fff;
 		display: flex;
@@ -120,7 +81,10 @@
 		justify-content: center;
 	}
 	.check.done {
-		background: var(--primary, #111);
-		border-color: var(--primary, #111);
+		background: var(--primary);
+		border-color: var(--primary);
+	}
+	.check:disabled {
+		opacity: 0.6;
 	}
 </style>

@@ -22,86 +22,68 @@
 	}
 </script>
 
-<div class="login-screen">
-	<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="logo" />
+<div class="auth-form-panel">
+	<div class="auth-card">
+		<div class="auth-brand">
+			<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="auth-brand-logo" />
+		</div>
 
-	<form onsubmit={handleSubmit}>
-		<label>
-			Email or employee ID
-			<input type="text" bind:value={identifier} autocomplete="username" required />
-		</label>
-		<label>
-			Password
-			<input type="password" bind:value={password} autocomplete="current-password" required />
-		</label>
+		<h1 class="page-title" style="margin-bottom: 4px;">Log in</h1>
+		<p style="font-size: 12px; color: var(--muted); margin-bottom: 18px;">
+			Owners and managers: use your work email. Employees: use the employee ID you were given.
+		</p>
 
-		{#if error}<p class="error">{error}</p>{/if}
+		<form onsubmit={handleSubmit}>
+			{#if error}<p class="field-error" style="margin-bottom: 13px;">{error}</p>{/if}
 
-		<button type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button>
-	</form>
+			<div class="field">
+				<label class="field-label" for="identifier">Email or employee ID</label>
+				<input class="field-input" type="text" id="identifier" bind:value={identifier} required autocomplete="username" />
+			</div>
+
+			<div class="field">
+				<label class="field-label" for="password">Password</label>
+				<input class="field-input" type="password" id="password" bind:value={password} required autocomplete="current-password" />
+			</div>
+
+			<button class="btn btn-primary full-width" style="margin-top: 16px;" type="submit" disabled={submitting}>
+				{submitting ? 'Logging in…' : 'Log in'}
+			</button>
+		</form>
+	</div>
 </div>
 
 <style>
-	.login-screen {
+	.auth-form-panel {
 		min-height: 100dvh;
 		display: flex;
-		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 32px;
-		padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+		padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
+			max(20px, env(safe-area-inset-left));
 		box-sizing: border-box;
-		background: var(--bg, #f7f7f8);
+		background:
+			radial-gradient(700px 400px at 100% -10%, var(--primary-soft) 0%, transparent 60%),
+			var(--bg);
 	}
 
-	.logo {
-		height: 28px;
-		width: auto;
-	}
-
-	form {
+	.auth-card {
 		width: 100%;
-		max-width: 340px;
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
+		max-width: 410px;
+		background: var(--surface);
+		border-radius: var(--radius);
+		border: 1px solid var(--border-2);
+		box-shadow: var(--shadow-md);
+		padding: 28px 24px;
+		animation: slideUp var(--dur) var(--ease);
 	}
 
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--text-2, #444);
+	.auth-brand {
+		margin-bottom: 24px;
 	}
 
-	input {
-		padding: 12px 14px;
-		border-radius: var(--radius-sm, 8px);
-		border: 1px solid var(--border, #ddd);
-		font-size: 15px;
-		background: var(--surface, #fff);
-	}
-
-	button {
-		margin-top: 8px;
-		padding: 13px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		background: var(--primary, #111);
-		color: #fff;
-		font-size: 15px;
-		font-weight: 600;
-	}
-
-	button:disabled {
-		opacity: 0.6;
-	}
-
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 13px;
-		margin: 0;
+	.auth-brand-logo {
+		height: 22px;
+		width: auto;
 	}
 </style>

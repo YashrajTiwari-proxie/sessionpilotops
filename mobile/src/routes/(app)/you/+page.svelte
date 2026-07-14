@@ -13,90 +13,55 @@
 	let profile = $derived(auth.bootstrap?.profile ?? null);
 	let moreItems = $derived(filterByFeatures(MORE_ITEMS, auth.bootstrap?.featureFlags));
 
+	function initials(name: string) {
+		return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+	}
+
 	async function handleLogout() {
 		await auth.logout();
 		goto('/login');
 	}
 </script>
 
-<div class="screen">
-	<h1>You</h1>
-
-	<section class="card">
-		<p><strong>{profile?.full_name ?? auth.user?.email ?? 'Account'}</strong></p>
-		{#if profile?.employee_code}<p class="muted">Employee ID: {profile.employee_code}</p>{/if}
-		{#if profile?.role}<p class="muted">Role: {profile.role}</p>{/if}
-	</section>
-
-	{#if moreItems.length > 0}
-		<section>
-			<h2>More</h2>
-			<ul class="list">
-				{#each moreItems as item (item.href)}
-					<li><a class="card row" href={item.href}>{item.label}</a></li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
-
-	<button class="btn" onclick={handleLogout}>Log out</button>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">You</h1>
+	</div>
 </div>
 
+<div class="card">
+	<div class="card-body profile-body">
+		<span class="avatar" style="width: 40px; height: 40px; font-size: 15px;">{initials(profile?.full_name ?? auth.user?.email ?? '?')}</span>
+		<div>
+			<p class="row-title">{profile?.full_name ?? auth.user?.email ?? 'Account'}</p>
+			{#if profile?.employee_code}<p class="row-meta">Employee ID: {profile.employee_code}</p>{/if}
+			{#if profile?.role}<p class="row-meta" style="text-transform: capitalize;">{profile.role}</p>{/if}
+		</div>
+	</div>
+</div>
+
+{#if moreItems.length > 0}
+	<div class="card" style="margin-top: 14px;">
+		<div class="card-header"><span class="card-title">More</span></div>
+		<div class="card-body" style="padding: 0;">
+			{#each moreItems as item (item.href)}
+				<a class="list-row" style="text-decoration: none; color: inherit;" href={item.href}>
+					<p class="row-title">{item.label}</p>
+				</a>
+			{/each}
+		</div>
+	</div>
+{/if}
+
+<button class="btn btn-ghost full-width logout-btn" style="margin-top: 20px;" onclick={handleLogout}>Log out</button>
+
 <style>
-	.screen {
+	.profile-body {
 		display: flex;
-		flex-direction: column;
-		gap: 20px;
+		align-items: center;
+		gap: 12px;
 	}
-
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-
-	h2 {
-		font-size: 14px;
-		margin: 0 0 8px;
-		color: var(--text-2, #444);
-	}
-
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-	}
-
-	.card.row {
-		display: block;
-		text-decoration: none;
-		color: var(--text, #111);
-		font-weight: 500;
-		font-size: 14px;
-	}
-
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-		margin: 4px 0 0;
-	}
-
-	.btn {
-		padding: 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		background: var(--surface-2, #f2f2f2);
-		color: var(--danger, #c0392b);
-		font-size: 14px;
-		font-weight: 600;
+	.logout-btn {
+		color: var(--danger);
 	}
 </style>

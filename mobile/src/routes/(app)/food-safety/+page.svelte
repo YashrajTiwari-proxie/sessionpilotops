@@ -70,137 +70,60 @@
 	}
 </script>
 
-<div class="screen">
-	<h1>Food Safety</h1>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">Food Safety</h1>
+	</div>
+</div>
 
-	<form class="card" onsubmit={submit}>
+<form class="card" onsubmit={submit}>
+	<div class="card-body">
 		{#if branches.length > 1}
-			<label>
-				Branch
-				<select bind:value={branchId}>
+			<div class="field">
+				<label class="field-label" for="branch">Branch</label>
+				<select class="field-select" id="branch" bind:value={branchId}>
 					{#each branches as b (b.id)}
 						<option value={b.id}>{b.name}</option>
 					{/each}
 				</select>
-			</label>
+			</div>
 		{/if}
-		<label>
-			Area
-			<select bind:value={area}>
+		<div class="field">
+			<label class="field-label" for="area">Area</label>
+			<select class="field-select" id="area" bind:value={area}>
 				{#each AREAS as a (a.value)}
 					<option value={a.value}>{a.label}</option>
 				{/each}
 			</select>
-		</label>
-		<label>
-			Temperature (°C)
-			<input type="number" step="0.1" bind:value={valueC} required />
-		</label>
-		{#if error}<p class="error">{error}</p>{/if}
-		<button class="btn primary" type="submit" disabled={submitting}>{submitting ? 'Logging…' : 'Log temperature'}</button>
-	</form>
+		</div>
+		<div class="field">
+			<label class="field-label" for="valueC">Temperature (°C)</label>
+			<input class="field-input" id="valueC" type="number" step="0.1" bind:value={valueC} required />
+		</div>
+		{#if error}<p class="field-error" style="margin-top: 4px;">{error}</p>{/if}
+		<button class="btn btn-primary full-width" style="margin-top: 4px;" type="submit" disabled={submitting}>
+			{submitting ? 'Logging…' : 'Log temperature'}
+		</button>
+	</div>
+</form>
 
-	<section>
-		<h2>Recent logs</h2>
+<div class="card" style="margin-top: 20px;">
+	<div class="card-header"><span class="card-title">Recent Logs</span></div>
+	<div class="card-body" style="padding: 0;">
 		{#if loading}
-			<p class="muted">Loading…</p>
+			<p class="empty-state">Loading…</p>
 		{:else if logs.length === 0}
-			<p class="muted">No logs yet.</p>
+			<p class="empty-state">No logs yet.</p>
 		{:else}
-			<ul class="list">
-				{#each logs as log (log.id)}
-					<li class="card row">
-						<div>
-							<strong>{log.area.replace('_', ' ')}</strong>
-							<span class="muted">{authorName(log.profiles)} · {new Date(log.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span>
-						</div>
-						<span class:critical={log.is_critical}>{log.value_c}°C</span>
-					</li>
-				{/each}
-			</ul>
+			{#each logs as log (log.id)}
+				<div class="list-row">
+					<div>
+						<p class="row-title" style="text-transform: capitalize;">{log.area.replace('_', ' ')}</p>
+						<p class="row-meta">{authorName(log.profiles)} · {new Date(log.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</p>
+					</div>
+					<span class="badge {log.is_critical ? 'danger' : 'muted'}">{log.value_c}°C</span>
+				</div>
+			{/each}
 		{/if}
-	</section>
+	</div>
 </div>
-
-<style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	h2 {
-		font-size: 14px;
-		margin: 0 0 8px;
-		color: var(--text-2, #444);
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	.card.row {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--text-2, #444);
-	}
-	input,
-	select {
-		padding: 10px 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: 1px solid var(--border, #ddd);
-		font-size: 14px;
-		background: var(--surface, #fff);
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-		margin: 0;
-	}
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 13px;
-		margin: 0;
-	}
-	.critical {
-		color: var(--danger, #c0392b);
-		font-weight: 700;
-	}
-	.btn {
-		padding: 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		font-size: 14px;
-		font-weight: 600;
-	}
-	.btn.primary {
-		background: var(--primary, #111);
-		color: #fff;
-	}
-	.btn:disabled {
-		opacity: 0.6;
-	}
-</style>

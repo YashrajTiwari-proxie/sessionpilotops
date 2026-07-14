@@ -84,65 +84,67 @@
 	}
 </script>
 
-<div class="screen">
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if data}
-		<h1>{data.run.checklists.title}</h1>
+<a href="/checklists" class="back-link">← Checklists</a>
 
-		<div class="items">
-			{#each data.run.checklists.checklist_items as item (item.id)}
-				<div class="card">
-					<strong>{item.label}</strong>
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if data}
+	<div class="page-header">
+		<div>
+			<h1 class="page-title">{data.run.checklists.title}</h1>
+		</div>
+	</div>
+
+	<div class="items">
+		{#each data.run.checklists.checklist_items as item (item.id)}
+			<div class="card">
+				<div class="card-body item-body">
+					<p class="row-title">{item.label}</p>
 
 					{#if item.item_type === 'yes_no'}
 						<div class="choice-row">
-							<button class="choice" class:selected={values[item.id] === 'yes'} onclick={() => (values[item.id] = 'yes')}>Yes</button>
-							<button class="choice" class:selected={values[item.id] === 'no'} onclick={() => (values[item.id] = 'no')}>No</button>
+							<button class="btn" class:btn-primary={values[item.id] === 'yes'} class:btn-ghost={values[item.id] !== 'yes'} onclick={() => (values[item.id] = 'yes')}>Yes</button>
+							<button class="btn" class:btn-primary={values[item.id] === 'no'} class:btn-ghost={values[item.id] !== 'no'} onclick={() => (values[item.id] = 'no')}>No</button>
 						</div>
 					{:else if item.item_type === 'pass_fail'}
 						<div class="choice-row">
-							<button class="choice" class:selected={values[item.id] === 'pass'} onclick={() => (values[item.id] = 'pass')}>Pass</button>
-							<button class="choice" class:selected={values[item.id] === 'fail'} onclick={() => (values[item.id] = 'fail')}>Fail</button>
+							<button class="btn" class:btn-primary={values[item.id] === 'pass'} class:btn-ghost={values[item.id] !== 'pass'} onclick={() => (values[item.id] = 'pass')}>Pass</button>
+							<button class="btn" class:btn-danger={values[item.id] === 'fail'} class:btn-ghost={values[item.id] !== 'fail'} onclick={() => (values[item.id] = 'fail')}>Fail</button>
 						</div>
 					{:else if item.item_type === 'number' || item.item_type === 'temperature'}
-						<input type="number" bind:value={values[item.id]} />
+						<input class="field-input" type="number" bind:value={values[item.id]} />
 					{:else if item.item_type === 'image' || item.item_type === 'video'}
-						<input type="file" accept={item.item_type === 'image' ? 'image/*' : 'video/*'} capture="environment" onchange={(e) => onFileChange(item, e)} />
-						{#if uploadingId === item.id}<span class="muted small">Uploading…</span>{/if}
-						{#if photoPaths[item.id]}<span class="muted small">✓ Uploaded</span>{/if}
+						<input
+							class="field-input"
+							type="file"
+							accept={item.item_type === 'image' ? 'image/*' : 'video/*'}
+							capture="environment"
+							onchange={(e) => onFileChange(item, e)}
+							style="height: auto; padding: 8px 10px;"
+						/>
+						{#if uploadingId === item.id}<span class="field-hint">Uploading…</span>{/if}
+						{#if photoPaths[item.id]}<span class="badge success">Uploaded</span>{/if}
 					{:else}
-						<input type="text" bind:value={values[item.id]} />
+						<input class="field-input" type="text" bind:value={values[item.id]} />
 					{/if}
 				</div>
-			{/each}
-		</div>
+			</div>
+		{/each}
+	</div>
 
-		{#if error}<p class="error">{error}</p>{/if}
-		<button class="btn primary" disabled={submitting} onclick={submit}>{submitting ? 'Submitting…' : 'Submit'}</button>
-	{/if}
-</div>
+	{#if error}<p class="field-error" style="margin-top: 12px;">{error}</p>{/if}
+	<button class="btn btn-primary full-width" style="margin-top: 14px;" disabled={submitting} onclick={submit}>
+		{submitting ? 'Submitting…' : 'Submit'}
+	</button>
+{/if}
 
 <style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
 	.items {
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
 	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
+	.item-body {
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
@@ -151,51 +153,7 @@
 		display: flex;
 		gap: 8px;
 	}
-	.choice {
+	.choice-row .btn {
 		flex: 1;
-		padding: 10px;
-		border-radius: var(--radius-sm, 8px);
-		border: 1.5px solid var(--border, #ddd);
-		background: var(--surface, #fff);
-		font-size: 13px;
-		font-weight: 600;
-	}
-	.choice.selected {
-		background: var(--primary, #111);
-		border-color: var(--primary, #111);
-		color: #fff;
-	}
-	input[type='text'],
-	input[type='number'] {
-		padding: 10px 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: 1px solid var(--border, #ddd);
-		font-size: 14px;
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-	}
-	.muted.small {
-		font-size: 12px;
-	}
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 13px;
-		margin: 0;
-	}
-	.btn {
-		padding: 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		font-size: 14px;
-		font-weight: 600;
-	}
-	.btn.primary {
-		background: var(--primary, #111);
-		color: #fff;
-	}
-	.btn:disabled {
-		opacity: 0.6;
 	}
 </style>

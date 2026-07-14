@@ -28,14 +28,23 @@
 {/if}
 
 <style>
-	/* Single source of truth for the app shell's chrome sizes, referenced via
-	   env(safe-area-inset-*) everywhere the header/bottom-nav's actual footprint
-	   matters (content padding, the chat thread's full-bleed height) - so the
-	   UI never sits under the notch/dynamic island or gets clipped by the home
-	   indicator area behind the bottom nav. */
-	:global(:root) {
-		--mobile-header-h: 52px;
-		--mobile-bottom-nav-h: 64px;
+	/* tokens.css's .card-header is a tight flex row on phone-width screens,
+	   and .btn sets white-space: nowrap - without an explicit flex-shrink,
+	   a "View all" button can get squeezed below its own text width and
+	   bleed past the edge of the screen instead of wrapping/shrinking. Give
+	   the button priority to keep its full width and let the title (which
+	   has no nowrap) wrap or truncate first. */
+	:global(.card-header) {
+		flex-wrap: nowrap;
+	}
+	:global(.card-header .card-title) {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	:global(.card-header .btn) {
+		flex-shrink: 0;
 	}
 
 	.boot-screen {
@@ -43,7 +52,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: var(--muted-2, #6b7280);
+		color: var(--muted-2);
 		font-size: 14px;
 		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 		box-sizing: border-box;

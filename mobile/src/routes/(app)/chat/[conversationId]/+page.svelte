@@ -249,15 +249,17 @@
 		{/if}
 	</div>
 
-	{#if errorMsg}<p class="error">{errorMsg}</p>{/if}
+	{#if errorMsg}<p class="field-error" style="margin: 0 16px 8px;">{errorMsg}</p>{/if}
 
 	<div class="composer">
-		<label class="attach">
+		<label class="attach-btn">
 			<input type="file" accept="image/*" onchange={onPhotoChange} style="position: absolute; inset: 0; opacity: 0;" />
-			📎
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
+			</svg>
 		</label>
-		<textarea placeholder="Message…" rows="1" bind:value={text}></textarea>
-		<button class="send" onclick={send} disabled={sending || (!text.trim() && !photoFile)}>{sending ? '…' : 'Send'}</button>
+		<textarea class="chat-input" placeholder="Message…" rows="1" bind:value={text}></textarea>
+		<button class="btn btn-primary send-btn" onclick={send} disabled={sending || (!text.trim() && !photoFile)}>{sending ? '…' : 'Send'}</button>
 	</div>
 </div>
 
@@ -265,8 +267,8 @@
 	.thread {
 		display: flex;
 		flex-direction: column;
-		height: calc(100dvh - var(--mobile-header-h) - env(safe-area-inset-top) - var(--mobile-bottom-nav-h) - env(safe-area-inset-bottom));
-		margin: -16px -14px calc(-1 * (var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom) + 16px));
+		height: calc(100dvh - var(--header-h) - env(safe-area-inset-top) - var(--bottom-nav-h) - env(safe-area-inset-bottom));
+		margin: -16px -14px calc(-1 * (var(--bottom-nav-h) + env(safe-area-inset-bottom) + 16px));
 	}
 	.messages {
 		flex: 1;
@@ -274,34 +276,28 @@
 		padding: 16px;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 4px;
 	}
 	.muted {
-		color: var(--muted-2, #888);
+		color: var(--muted-2);
 		font-size: 13px;
 		text-align: center;
 	}
 	.row {
 		display: flex;
-		gap: 8px;
+		gap: 10px;
+		margin-bottom: 12px;
 		max-width: 80%;
 	}
 	.row.mine {
 		margin-left: auto;
 		flex-direction: row-reverse;
 	}
-	.avatar {
+	.row :global(.avatar) {
 		width: 26px;
 		height: 26px;
-		border-radius: 50%;
-		background: var(--muted-2, #888);
-		color: #fff;
 		font-size: 10px;
-		font-weight: 700;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex: 0 0 auto;
+		margin-top: 16px;
 	}
 	.col {
 		display: flex;
@@ -312,85 +308,85 @@
 		align-items: flex-end;
 	}
 	.sender {
-		font-size: 11px;
+		font-size: 11.5px;
 		font-weight: 600;
-		color: var(--muted-2, #888);
-		margin-bottom: 2px;
+		color: var(--muted);
+		margin-bottom: 3px;
+		margin-left: 4px;
 	}
 	.bubble {
-		background: var(--surface-2, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 8px 12px;
+		background: var(--surface-2);
+		border-radius: var(--radius);
+		padding: 9px 13px;
+		max-width: 100%;
 	}
 	.bubble.mine {
-		background: var(--primary, #111);
-		color: #fff;
+		background: var(--primary);
+		color: var(--primary-text);
 	}
 	.bubble p {
 		margin: 0;
 		font-size: 13.5px;
+		line-height: 1.45;
 		white-space: pre-wrap;
 		word-break: break-word;
 	}
 	.photo {
-		max-width: 200px;
-		border-radius: var(--radius-sm, 8px);
+		max-width: 220px;
+		max-height: 220px;
+		border-radius: var(--radius-sm);
 		display: block;
-		margin-bottom: 4px;
+		object-fit: cover;
+		margin-bottom: 6px;
 	}
 	.time {
-		font-size: 10px;
-		color: var(--muted-2, #888);
-		margin-top: 2px;
-	}
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 12px;
-		margin: 0 16px;
+		font-size: 10.5px;
+		color: var(--muted-2);
+		margin-top: 3px;
+		padding: 0 4px;
 	}
 	.composer {
 		flex: 0 0 auto;
 		display: flex;
 		align-items: flex-end;
-		gap: 8px;
-		padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-		border-top: 1px solid var(--border, #eee);
-		background: var(--surface, #fff);
+		gap: 10px;
+		padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+		border-top: 1px solid var(--border-2);
+		background: var(--surface);
 	}
-	.attach {
+	.attach-btn {
 		position: relative;
-		width: 34px;
-		height: 34px;
-		border-radius: var(--radius-sm, 8px);
-		background: var(--surface-2, #eee);
+		width: 36px;
+		height: 36px;
+		flex: 0 0 auto;
+		border-radius: var(--radius-sm);
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		color: var(--muted);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		flex: 0 0 auto;
 	}
-	textarea {
+	.chat-input {
 		flex: 1;
-		min-height: 34px;
-		max-height: 100px;
-		border-radius: var(--radius-sm, 8px);
-		border: 1px solid var(--border, #ddd);
-		padding: 8px 10px;
+		min-height: 36px;
+		max-height: 120px;
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-sm);
+		padding: 9px 12px;
 		font-size: 13.5px;
 		font-family: inherit;
 		resize: none;
+		outline: none;
 	}
-	.send {
+	.chat-input:focus {
+		background: var(--surface);
+		border-color: var(--primary-dark);
+		box-shadow: 0 0 0 3px var(--primary-ring);
+	}
+	.send-btn {
 		flex: 0 0 auto;
-		height: 34px;
-		padding: 0 14px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		background: var(--primary, #111);
-		color: #fff;
-		font-size: 13px;
-		font-weight: 600;
-	}
-	.send:disabled {
-		opacity: 0.6;
+		height: 36px;
 	}
 </style>

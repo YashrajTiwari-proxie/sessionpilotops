@@ -73,94 +73,55 @@
 	});
 </script>
 
-<div class="screen">
-	<div class="page-header">
-		<h1>Team Chat</h1>
-		<a class="new-btn" href="/chat/new">+ New</a>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">Team Chat</h1>
 	</div>
-
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if conversations.length === 0}
-		<p class="muted">No conversations yet.</p>
-	{:else}
-		<ul class="list">
-			{#each conversations as c (c.id)}
-				<li>
-					<a class="card" href={`/chat/${c.id}`}>
-						<span class="label">
-							{c.label}
-							{#if c.unread}<span class="dot"></span>{/if}
-						</span>
-						{#if c.lastMessage}<span class="preview">{c.lastMessage}</span>{/if}
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<a class="btn btn-ghost" href="/chat/new">+ New</a>
 </div>
 
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if conversations.length === 0}
+	<p class="empty-state">No conversations yet.</p>
+{:else}
+	<div class="card">
+		{#each conversations as c (c.id)}
+			<a class="list-row conv-row" href={`/chat/${c.id}`}>
+				<div style="min-width: 0;">
+					<p class="row-title conv-label">
+						{c.label}
+						{#if c.unread}<span class="dot"></span>{/if}
+					</p>
+					{#if c.lastMessage}<p class="row-meta conv-preview">{c.lastMessage}</p>{/if}
+				</div>
+			</a>
+		{/each}
+	</div>
+{/if}
+
 <style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	.page-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	.new-btn {
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--primary-dark, #111);
+	.conv-row {
 		text-decoration: none;
+		color: inherit;
+		display: block;
 	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		text-decoration: none;
-		color: var(--text, #111);
-	}
-	.label {
-		font-weight: 600;
+	.conv-label {
 		display: flex;
 		align-items: center;
 		gap: 6px;
 	}
-	.preview {
-		font-size: 13px;
-		color: var(--muted-2, #888);
+	.conv-preview {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		max-width: 260px;
 	}
 	.dot {
 		width: 7px;
 		height: 7px;
 		border-radius: 50%;
-		background: var(--danger, #c0392b);
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
+		background: var(--danger);
+		flex: 0 0 auto;
 	}
 </style>

@@ -58,101 +58,44 @@
 	}
 </script>
 
-<div class="screen">
-	<h1>Report an Incident</h1>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">Report an Incident</h1>
+	</div>
+</div>
 
-	<form class="card" onsubmit={submit}>
-		<label>
-			Type
-			<select bind:value={type}>
+<form class="card" onsubmit={submit}>
+	<div class="card-body">
+		<div class="field">
+			<label class="field-label" for="type">Type</label>
+			<select class="field-select" id="type" bind:value={type}>
 				{#each TYPES as t (t.value)}
 					<option value={t.value}>{t.label}</option>
 				{/each}
 			</select>
-		</label>
-		<label>
-			Severity
-			<select bind:value={severity}>
+		</div>
+		<div class="field">
+			<label class="field-label" for="severity">Severity</label>
+			<select class="field-select" id="severity" bind:value={severity}>
 				{#each SEVERITIES as s (s)}
 					<option value={s}>{s}</option>
 				{/each}
 			</select>
-		</label>
-		<label>
-			What happened?
-			<textarea bind:value={description} rows="4" required></textarea>
-		</label>
-		<label>
-			Photo (optional)
-			<input type="file" accept="image/*" capture="environment" onchange={onFileChange} />
-		</label>
+		</div>
+		<div class="field">
+			<label class="field-label" for="description">What happened?</label>
+			<textarea class="field-textarea" id="description" bind:value={description} rows="4" required></textarea>
+		</div>
+		<div class="field">
+			<label class="field-label" for="photo">Photo (optional)</label>
+			<input class="field-input" id="photo" type="file" accept="image/*" capture="environment" onchange={onFileChange} style="height: auto; padding: 8px 10px;" />
+		</div>
 
-		{#if error}<p class="error">{error}</p>{/if}
-		{#if success}<p class="success">Reported. Thanks for flagging it.</p>{/if}
+		{#if error}<p class="field-error" style="margin-top: 4px;">{error}</p>{/if}
+		{#if success}<span class="badge success" style="margin-top: 4px;">Reported - thanks for flagging it</span>{/if}
 
-		<button class="btn primary" type="submit" disabled={submitting}>{submitting ? 'Submitting…' : 'Submit report'}</button>
-	</form>
-</div>
-
-<style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--text-2, #444);
-	}
-	input,
-	select,
-	textarea {
-		padding: 10px 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: 1px solid var(--border, #ddd);
-		font-size: 14px;
-		background: var(--surface, #fff);
-		font-family: inherit;
-	}
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 13px;
-		margin: 0;
-	}
-	.success {
-		color: var(--success, #1a7f37);
-		font-size: 13px;
-		margin: 0;
-	}
-	.btn {
-		padding: 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		font-size: 14px;
-		font-weight: 600;
-	}
-	.btn.primary {
-		background: var(--primary, #111);
-		color: #fff;
-	}
-	.btn:disabled {
-		opacity: 0.6;
-	}
-</style>
+		<button class="btn btn-primary full-width" style="margin-top: 4px;" type="submit" disabled={submitting}>
+			{submitting ? 'Submitting…' : 'Submit report'}
+		</button>
+	</div>
+</form>

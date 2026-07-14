@@ -7,10 +7,10 @@
 	let { children } = $props();
 
 	// Fixed regardless of role - unlike the web app, this mobile client only
-	// ever built the employee-facing subset (no dashboard/schedule/employees/
-	// payroll/etc. screens exist here), so $shared/nav's mobileNavForRole
-	// (which assumes the full route set exists and varies by role) would
-	// point managers/owners at routes that 404 in this app's router.
+	// ever built the employee-facing subset (no schedule/employees/payroll/
+	// etc. screens exist here), so $shared/nav's mobileNavForRole (which
+	// assumes the full route set exists and varies by role) would point
+	// managers/owners at routes that 404 in this app's router.
 	const MOBILE_NAV_ITEMS = [
 		{
 			href: '/dashboard',
@@ -50,6 +50,10 @@
 		return page.url.pathname === href || page.url.pathname.startsWith(href + '/');
 	}
 
+	function initials(name: string) {
+		return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+	}
+
 	async function handleLogout() {
 		await auth.logout();
 		goto('/login');
@@ -62,32 +66,32 @@
 	<div class="shell">
 		<header class="header">
 			<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
-			<button class="icon-btn" title="Log out" onclick={handleLogout}>
-				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<button class="btn btn-ghost icon-btn" title="Log out" onclick={handleLogout}>
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
 					<path d="M16 17l5-5-5-5M21 12H9" />
 				</svg>
 			</button>
 		</header>
 
-		<main class="main">
+		<main class="main-inner">
 			{@render children()}
 		</main>
 
 		<nav class="bottom-nav">
 			{#each items as item (item.href)}
 				<a href={item.href} class="bottom-nav-link" class:active={isActive(item.href)}>
-					<span class="icon-wrap">
+					<span class="bottom-nav-icon-wrap">
 						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 							{@html item.icon}
 						</svg>
-						{#if item.href === '/chat' && auth.bootstrap?.hasUnreadChat}<span class="unread-dot"></span>{/if}
+						{#if item.href === '/chat' && auth.bootstrap?.hasUnreadChat}<span class="nav-unread-dot bottom"></span>{/if}
 					</span>
 					<span>{item.label.split(' ')[0]}</span>
 				</a>
 			{/each}
 			<a href="/you" class="bottom-nav-link" class:active={isActive('/you')}>
-				<span class="icon-wrap"><span class="avatar">{(profile?.full_name ?? '?').charAt(0).toUpperCase()}</span></span>
+				<span class="bottom-nav-avatar">{initials(profile?.full_name ?? '?')}</span>
 				<span>You</span>
 			</a>
 		</nav>
@@ -100,7 +104,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		color: var(--muted-2, #6b7280);
+		color: var(--muted-2);
 	}
 
 	.shell {
@@ -110,14 +114,15 @@
 	}
 
 	.header {
-		height: var(--mobile-header-h);
+		height: calc(var(--header-h) + env(safe-area-inset-top));
 		flex: 0 0 auto;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		padding: env(safe-area-inset-top) 16px 0 16px;
-		background: var(--surface, #fff);
-		border-bottom: 1px solid var(--border, #eee);
+		box-sizing: border-box;
+		background: var(--surface);
+		border-bottom: 1px solid var(--border);
 		position: sticky;
 		top: 0;
 		z-index: 20;
@@ -128,20 +133,11 @@
 		width: auto;
 	}
 
-	.icon-btn {
-		background: none;
-		border: none;
-		color: var(--text-2, #444);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 6px;
-	}
-
-	.main {
+	.main-inner {
 		flex: 1;
 		min-height: 0;
-		padding: 16px 14px calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
+		padding: 16px 14px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
+		animation: fadeIn var(--dur) var(--ease);
 	}
 
 	.bottom-nav {
@@ -150,9 +146,9 @@
 		bottom: 0;
 		left: 0;
 		right: 0;
-		height: var(--mobile-bottom-nav-h);
-		background: var(--surface, #fff);
-		border-top: 1px solid var(--border, #eee);
+		height: var(--bottom-nav-h);
+		background: var(--surface);
+		border-top: 1px solid var(--border);
 		z-index: 20;
 		padding-bottom: env(safe-area-inset-bottom);
 	}
@@ -164,38 +160,41 @@
 		align-items: center;
 		justify-content: center;
 		gap: 3px;
-		text-decoration: none;
-		color: var(--muted-2, #888);
+		background: none;
+		border: none;
+		color: var(--muted-2);
 		font-size: 10px;
 		font-weight: 500;
+		text-decoration: none;
+		transition: color var(--dur) var(--ease);
 	}
 
 	.bottom-nav-link.active {
-		color: var(--primary-dark, #111);
+		color: var(--primary-dark);
 	}
 
-	.icon-wrap {
+	.bottom-nav-icon-wrap {
 		position: relative;
 		display: inline-flex;
 	}
 
-	.unread-dot {
+	.nav-unread-dot.bottom {
 		position: absolute;
 		top: -2px;
 		right: -3px;
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
-		background: var(--danger, #c0392b);
-		border: 1.5px solid var(--surface, #fff);
+		background: var(--danger);
+		border: 1.5px solid var(--surface);
 	}
 
-	.avatar {
+	.bottom-nav-avatar {
 		width: 20px;
 		height: 20px;
 		border-radius: 50%;
-		background: var(--muted-2, #888);
-		color: #fff;
+		background: var(--muted-2);
+		color: var(--surface);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -203,7 +202,7 @@
 		font-weight: 700;
 	}
 
-	.bottom-nav-link.active .avatar {
-		background: var(--primary-dark, #111);
+	.bottom-nav-link.active .bottom-nav-avatar {
+		background: var(--primary-dark);
 	}
 </style>

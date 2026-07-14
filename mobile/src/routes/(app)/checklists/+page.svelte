@@ -37,120 +37,83 @@
 	}
 </script>
 
-<div class="screen">
-	<h1>Checklists & Routines</h1>
-
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if data}
-		{#if data.overdueRuns.length > 0}
-			<section>
-				<h2>Overdue</h2>
-				<ul class="list">
-					{#each data.overdueRuns as run (run.id)}
-						<li>
-							<a class="card overdue" href={`/checklists/${run.id}`}>
-								<strong>{title(run.checklists)}</strong>
-								<span class="muted">{dueLabel(run.due_at)}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		<section>
-			<h2>Due today</h2>
-			{#if data.dueTodayRuns.length === 0}
-				<p class="muted">Nothing due today.</p>
-			{:else}
-				<ul class="list">
-					{#each data.dueTodayRuns as run (run.id)}
-						<li>
-							<a class="card" href={`/checklists/${run.id}`}>
-								<strong>{title(run.checklists)}</strong>
-								<span class="muted">{dueLabel(run.due_at)}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</section>
-
-		{#if data.upcomingRuns.length > 0}
-			<section>
-				<h2>Upcoming</h2>
-				<ul class="list">
-					{#each data.upcomingRuns as run (run.id)}
-						<li>
-							<a class="card" href={`/checklists/${run.id}`}>
-								<strong>{title(run.checklists)}</strong>
-								<span class="muted">{dueLabel(run.due_at)}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-
-		{#if data.completedRuns.length > 0}
-			<section>
-				<h2>Recently completed</h2>
-				<ul class="list">
-					{#each data.completedRuns as run (run.id)}
-						<li class="card done">
-							<strong>{title(run.checklists)}</strong>
-							<span class="muted">Completed</span>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
-	{/if}
+<div class="page-header">
+	<div>
+		<h1 class="page-title">Checklists & Routines</h1>
+	</div>
 </div>
 
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if data}
+	{#if data.overdueRuns.length > 0}
+		<div class="card overdue-card" style="margin-bottom: 14px;">
+			<div class="card-header"><span class="card-title">Overdue</span></div>
+			<div class="card-body" style="padding: 0;">
+				{#each data.overdueRuns as run (run.id)}
+					<a class="list-row" style="text-decoration: none; color: inherit;" href={`/checklists/${run.id}`}>
+						<div>
+							<p class="row-title">{title(run.checklists)}</p>
+							<p class="row-meta">{dueLabel(run.due_at)}</p>
+						</div>
+						<span class="badge danger">Overdue</span>
+					</a>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	<div class="card" style="margin-bottom: 14px;">
+		<div class="card-header"><span class="card-title">Due Today</span></div>
+		<div class="card-body" style="padding: 0;">
+			{#if data.dueTodayRuns.length === 0}
+				<p class="empty-state">Nothing due today.</p>
+			{:else}
+				{#each data.dueTodayRuns as run (run.id)}
+					<a class="list-row" style="text-decoration: none; color: inherit;" href={`/checklists/${run.id}`}>
+						<div>
+							<p class="row-title">{title(run.checklists)}</p>
+							<p class="row-meta">{dueLabel(run.due_at)}</p>
+						</div>
+					</a>
+				{/each}
+			{/if}
+		</div>
+	</div>
+
+	{#if data.upcomingRuns.length > 0}
+		<div class="card" style="margin-bottom: 14px;">
+			<div class="card-header"><span class="card-title">Upcoming</span></div>
+			<div class="card-body" style="padding: 0;">
+				{#each data.upcomingRuns as run (run.id)}
+					<a class="list-row" style="text-decoration: none; color: inherit;" href={`/checklists/${run.id}`}>
+						<div>
+							<p class="row-title">{title(run.checklists)}</p>
+							<p class="row-meta">{dueLabel(run.due_at)}</p>
+						</div>
+					</a>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	{#if data.completedRuns.length > 0}
+		<div class="card">
+			<div class="card-header"><span class="card-title">Recently Completed</span></div>
+			<div class="card-body" style="padding: 0;">
+				{#each data.completedRuns as run (run.id)}
+					<div class="list-row" style="opacity: 0.7;">
+						<p class="row-title">{title(run.checklists)}</p>
+						<span class="badge success">Done</span>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+{/if}
+
 <style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	h2 {
-		font-size: 14px;
-		margin: 0 0 8px;
-		color: var(--text-2, #444);
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		text-decoration: none;
-		color: var(--text, #111);
-	}
-	.card.overdue {
-		border-color: var(--danger, #c0392b);
-	}
-	.card.done {
-		opacity: 0.7;
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
+	.overdue-card {
+		border-color: var(--danger);
 	}
 </style>

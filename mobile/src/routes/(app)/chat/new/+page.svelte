@@ -101,107 +101,47 @@
 	}
 </script>
 
-<div class="screen">
-	<div class="page-header">
-		<h1>New Chat</h1>
-		<a class="cancel" href="/chat">Cancel</a>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">New Chat</h1>
 	</div>
-
-	{#if error}<p class="error">{error}</p>{/if}
-
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if teammates.length === 0}
-		<p class="muted">No teammates found.</p>
-	{:else}
-		<ul class="list">
-			{#each teammates as teammate (teammate.id)}
-				<li>
-					<button class="row" disabled={startingId === teammate.id} onclick={() => startChat(teammate)}>
-						{#if teammate.avatar_url}
-							<img src={teammate.avatar_url} alt="" class="avatar" />
-						{:else}
-							<span class="avatar">{initialsOf(teammate.full_name)}</span>
-						{/if}
-						<span class="name">{teammate.full_name}</span>
-						{#if startingId === teammate.id}<span class="muted small">Opening…</span>{/if}
-					</button>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<a class="back-link" href="/chat">Cancel</a>
 </div>
 
+{#if error}<p class="field-error" style="margin-bottom: 13px;">{error}</p>{/if}
+
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if teammates.length === 0}
+	<p class="empty-state">No teammates found.</p>
+{:else}
+	<div class="card">
+		{#each teammates as teammate (teammate.id)}
+			<button class="list-row teammate-row" disabled={startingId === teammate.id} onclick={() => startChat(teammate)}>
+				{#if teammate.avatar_url}
+					<img src={teammate.avatar_url} alt="" class="avatar" />
+				{:else}
+					<span class="avatar">{initialsOf(teammate.full_name)}</span>
+				{/if}
+				<span class="row-title" style="flex: 1;">{teammate.full_name}</span>
+				{#if startingId === teammate.id}<span class="row-meta">Opening…</span>{/if}
+			</button>
+		{/each}
+	</div>
+{/if}
+
 <style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-	.page-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	.cancel {
-		font-size: 13px;
-		color: var(--muted-2, #888);
-		text-decoration: none;
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.row {
+	.teammate-row {
 		width: 100%;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 12px 14px;
-		font-size: 14px;
+		background: none;
+		border: none;
+		font-size: inherit;
+		font-family: inherit;
 		text-align: left;
+		cursor: pointer;
 	}
-	.row:disabled {
+	.teammate-row:disabled {
 		opacity: 0.6;
-	}
-	.avatar {
-		width: 30px;
-		height: 30px;
-		border-radius: 50%;
-		background: var(--muted-2, #888);
-		color: #fff;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		font-size: 11px;
-		font-weight: 700;
-		flex: 0 0 auto;
-		object-fit: cover;
-	}
-	.name {
-		flex: 1;
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-	}
-	.muted.small {
-		font-size: 12px;
-	}
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 13px;
-		margin: 0;
+		cursor: not-allowed;
 	}
 </style>

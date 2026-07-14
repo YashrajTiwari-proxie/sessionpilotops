@@ -79,165 +79,77 @@
 	}
 </script>
 
-<div class="screen">
-	<h1>Attendance</h1>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">Attendance</h1>
+	</div>
+</div>
 
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if data}
-		<section class="card">
-			<p class="muted">{data.myBranchName ?? 'No branch assigned'}</p>
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if data}
+	<div class="card">
+		<div class="card-body">
+			<p class="page-sub" style="margin-bottom: 10px;">{data.myBranchName ?? 'No branch assigned'}</p>
 
 			{#if data.checkinMethod === 'qr'}
-				<button class="btn primary" disabled={busy} onclick={() => (scanning = true)}>
+				<button class="btn btn-primary full-width" disabled={busy} onclick={() => (scanning = true)}>
 					{data.openRecord ? 'Scan to clock out' : 'Scan to clock in'}
 				</button>
-				{#if scanMessage}<p class="muted small">{scanMessage}</p>{/if}
+				{#if scanMessage}<p class="field-hint" style="margin-top: 6px;">{scanMessage}</p>{/if}
 			{:else if data.openRecord}
-				<button class="btn danger" disabled={busy} onclick={() => runAction('clockOut', { id: data?.openRecord?.id })}>
+				<button class="btn btn-danger full-width" disabled={busy} onclick={() => runAction('clockOut', { id: data?.openRecord?.id })}>
 					{busy ? 'Clocking out…' : `Clock out (started ${fmtTime(data.openRecord.clock_in)})`}
 				</button>
 			{:else}
-				<button class="btn primary" disabled={busy} onclick={() => runAction('clockIn')}>
+				<button class="btn btn-primary full-width" disabled={busy} onclick={() => runAction('clockIn')}>
 					{busy ? 'Clocking in…' : 'Clock in'}
 				</button>
 			{/if}
 
-			{#if error}<p class="error">{error}</p>{/if}
-		</section>
+			{#if error}<p class="field-error" style="margin-top: 10px;">{error}</p>{/if}
+		</div>
+	</div>
 
-		<section class="tiles">
-			<div class="tile">
-				<span class="tile-value">{fmtHours(data.weekMinutes)}</span>
-				<span class="tile-label">This week</span>
-			</div>
-			<div class="tile">
-				<span class="tile-value">{data.weekDays}</span>
-				<span class="tile-label">Days worked</span>
-			</div>
-		</section>
+	<div class="stat-row two-up">
+		<div class="stat-tile">
+			<div class="stat-top"><span class="stat-label">This Week</span></div>
+			<span class="stat-number">{fmtHours(data.weekMinutes)}</span>
+			<span class="stat-caption">hours worked</span>
+		</div>
+		<div class="stat-tile">
+			<div class="stat-top"><span class="stat-label">Days Worked</span></div>
+			<span class="stat-number">{data.weekDays}</span>
+			<span class="stat-caption">this week</span>
+		</div>
+	</div>
 
-		<section>
-			<h2>Recent history</h2>
+	<div class="card" style="margin-top: 20px;">
+		<div class="card-header"><span class="card-title">Recent History</span></div>
+		<div class="card-body" style="padding: 0;">
 			{#if data.history.length === 0}
-				<p class="muted">No attendance records yet.</p>
+				<p class="empty-state">No attendance records yet.</p>
 			{:else}
-				<ul class="list">
-					{#each data.history as record (record.id)}
-						<li class="card row">
-							<span>{fmtDate(record.clock_in)}</span>
-							<span>{fmtTime(record.clock_in)} – {record.clock_out ? fmtTime(record.clock_out) : 'now'}</span>
-							{#if record.status === 'late'}<span class="tag late">late</span>{/if}
-						</li>
-					{/each}
-				</ul>
+				{#each data.history as record (record.id)}
+					<div class="list-row">
+						<div>
+							<p class="row-title">{fmtDate(record.clock_in)}</p>
+							<p class="row-meta">{fmtTime(record.clock_in)} – {record.clock_out ? fmtTime(record.clock_out) : 'now'}</p>
+						</div>
+						{#if record.status === 'late'}<span class="badge danger">late</span>{/if}
+					</div>
+				{/each}
 			{/if}
-		</section>
-	{/if}
-</div>
+		</div>
+	</div>
+{/if}
 
 {#if scanning}
 	<QrScanner onResult={onQrResult} onClose={() => (scanning = false)} />
 {/if}
 
 <style>
-	.screen {
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	h2 {
-		font-size: 14px;
-		margin: 0 0 8px;
-		color: var(--text-2, #444);
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.card.row {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-	}
-	.tiles {
-		display: flex;
-		gap: 12px;
-	}
-	.tile {
-		flex: 1;
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
-	.tile-value {
-		font-size: 18px;
-		font-weight: 700;
-	}
-	.tile-label {
-		font-size: 12px;
-		color: var(--muted-2, #888);
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-		margin: 0;
-	}
-	.muted.small {
-		font-size: 12px;
-	}
-	.error {
-		color: var(--danger, #c0392b);
-		font-size: 13px;
-		margin: 0;
-	}
-	.btn {
-		padding: 12px;
-		border-radius: var(--radius-sm, 8px);
-		border: none;
-		font-size: 14px;
-		font-weight: 600;
-	}
-	.btn.primary {
-		background: var(--primary, #111);
-		color: #fff;
-	}
-	.btn.danger {
-		background: var(--danger, #c0392b);
-		color: #fff;
-	}
-	.btn:disabled {
-		opacity: 0.6;
-	}
-	.tag {
-		font-size: 11px;
-		font-weight: 600;
-		padding: 2px 8px;
-		border-radius: 999px;
-	}
-	.tag.late {
-		background: var(--danger-soft, #fbdcd7);
-		color: var(--danger, #c0392b);
+	.stat-row.two-up {
+		grid-template-columns: repeat(2, 1fr);
 	}
 </style>

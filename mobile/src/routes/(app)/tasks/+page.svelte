@@ -40,72 +40,60 @@
 	}
 </script>
 
-<div class="screen">
-	<h1>Tasks</h1>
+<div class="page-header">
+	<div>
+		<h1 class="page-title">Tasks</h1>
+	</div>
+</div>
 
-	{#if loading}
-		<p class="muted">Loading…</p>
-	{:else if tasks.length === 0}
-		<p class="muted">No tasks assigned to you.</p>
-	{:else}
-		<ul class="list">
-			{#each tasks as task (task.id)}
-				<li class="card">
+{#if loading}
+	<p class="empty-state">Loading…</p>
+{:else if tasks.length === 0}
+	<p class="empty-state">No tasks assigned to you.</p>
+{:else}
+	<div class="list">
+		{#each tasks as task (task.id)}
+			<div class="card">
+				<div class="card-body">
 					<div class="row">
 						<button class="check" class:done={task.status === 'completed'} disabled={busyId === task.id} onclick={() => toggle(task)} aria-label="Toggle complete">
 							{#if task.status === 'completed'}✓{/if}
 						</button>
 						<div class="body">
-							<strong class:strike={task.status === 'completed'}>{task.title}</strong>
-							{#if task.description}<p class="muted">{task.description}</p>{/if}
-							<span class="tag priority-{task.priority}">{task.priority}</span>
-							{#if task.deadline}<span class="muted small">Due {new Date(task.deadline).toLocaleDateString()}</span>{/if}
+							<p class="row-title" class:strike={task.status === 'completed'}>{task.title}</p>
+							{#if task.description}<p class="row-meta">{task.description}</p>{/if}
+							<span class="badge {task.priority === 'urgent' || task.priority === 'high' ? 'danger' : 'muted'}">{task.priority}</span>
+							{#if task.deadline}<span class="row-meta">Due {new Date(task.deadline).toLocaleDateString()}</span>{/if}
 						</div>
 					</div>
 					{#if task.subtasks.length > 0}
-						<ul class="sublist">
+						<div class="sublist">
 							{#each task.subtasks as sub (sub.id)}
-								<li class="row">
+								<div class="row">
 									<button class="check small" class:done={sub.status === 'completed'} disabled={busyId === sub.id} onclick={() => toggle(sub)} aria-label="Toggle complete">
 										{#if sub.status === 'completed'}✓{/if}
 									</button>
-									<span class:strike={sub.status === 'completed'}>{sub.title}</span>
-								</li>
+									<span class="row-title" class:strike={sub.status === 'completed'}>{sub.title}</span>
+								</div>
 							{/each}
-						</ul>
+						</div>
 					{/if}
-				</li>
-			{/each}
-		</ul>
-	{/if}
-</div>
+				</div>
+			</div>
+		{/each}
+	</div>
+{/if}
 
 <style>
-	.screen {
+	.list {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
+		gap: 10px;
 	}
-	h1 {
-		font-size: 20px;
-		margin: 0;
-	}
-	.card {
-		background: var(--surface, #fff);
-		border: 1px solid var(--border, #eee);
-		border-radius: var(--radius-sm, 10px);
-		padding: 14px;
-	}
-	.list,
 	.sublist {
-		list-style: none;
-		margin: 0;
-		padding: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-	}
-	.sublist {
 		margin-top: 10px;
 		margin-left: 34px;
 	}
@@ -122,9 +110,9 @@
 	.check {
 		width: 22px;
 		height: 22px;
-		border-radius: 6px;
-		border: 1.5px solid var(--border, #ccc);
-		background: var(--surface, #fff);
+		border-radius: var(--radius-xs);
+		border: 1.5px solid var(--border);
+		background: var(--surface);
 		flex: 0 0 auto;
 		font-size: 13px;
 		color: #fff;
@@ -137,34 +125,14 @@
 		height: 18px;
 	}
 	.check.done {
-		background: var(--primary, #111);
-		border-color: var(--primary, #111);
+		background: var(--primary);
+		border-color: var(--primary);
+	}
+	.check:disabled {
+		opacity: 0.6;
 	}
 	.strike {
 		text-decoration: line-through;
-		color: var(--muted-2, #888);
-	}
-	.muted {
-		color: var(--muted-2, #888);
-		font-size: 13px;
-		margin: 0;
-	}
-	.muted.small {
-		font-size: 11px;
-	}
-	.tag {
-		display: inline-block;
-		font-size: 11px;
-		font-weight: 600;
-		padding: 2px 8px;
-		border-radius: 999px;
-		background: var(--surface-2, #eee);
-		color: var(--text-2, #444);
-		width: fit-content;
-	}
-	.tag.priority-urgent,
-	.tag.priority-high {
-		background: var(--danger-soft, #fbdcd7);
-		color: var(--danger, #c0392b);
+		color: var(--muted-2);
 	}
 </style>
