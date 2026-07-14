@@ -29,7 +29,7 @@
 		"@google/genai": "^2.10.0",
 		"@supabase/ssr": "^0.12.0",
 		"@supabase/supabase-js": "^2.110.1",
-		"@sveltejs/adapter-node": "^5.5.7",
+		"@sveltejs/adapter-vercel": "^6.3.4",
 		"docx": "^9.7.1",
 		"leaflet": "^1.9.4",
 		"pdfkit": "^0.19.1",

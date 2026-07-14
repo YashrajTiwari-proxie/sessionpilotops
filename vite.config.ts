@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-node';
+import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
@@ -11,11 +11,11 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// Deployed as a plain Docker container on the VPS (via Dokploy), not on a
-			// platform adapter-auto can detect - adapter-node builds a standalone Node
-			// server (build/index.js) that runs anywhere, which is what the Dockerfile
-			// at the repo root starts.
-			adapter: adapter()
+			// Actually deployed on Vercel (app.sessionpilot.nl), not the Docker/Dokploy
+			// setup the Dockerfile at the repo root describes - that Dockerfile is
+			// stale. Node runtime (not edge) because server code uses Node-only APIs
+			// (node:crypto in qrCheckin.ts, pdfkit, docx, playwright).
+			adapter: adapter({ runtime: 'nodejs22.x' })
 		})
 	]
 });
