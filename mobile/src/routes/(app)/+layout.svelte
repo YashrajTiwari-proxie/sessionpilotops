@@ -46,6 +46,13 @@
 	let profile = $derived(auth.bootstrap?.profile ?? null);
 	let items = $derived(filterByFeatures(MOBILE_NAV_ITEMS, auth.bootstrap?.featureFlags));
 
+	// Conversation threads go full-screen (no tab bar) like a normal chat app -
+	// they need all the vertical room they can get for messages + composer,
+	// and the tab bar was leaving an awkward gap below the composer since two
+	// independently-sized fixed elements (composer safe-area padding, tab bar)
+	// had to line up exactly. Not /chat (the list) or /chat/new (the picker).
+	let isChatThread = $derived(page.url.pathname.startsWith('/chat/') && page.url.pathname !== '/chat/new');
+
 	function isActive(href: string) {
 		return page.url.pathname === href || page.url.pathname.startsWith(href + '/');
 	}
@@ -65,36 +72,48 @@
 {:else}
 	<div class="shell">
 		<header class="header">
-			<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
-			<button class="btn btn-ghost icon-btn" title="Log out" onclick={handleLogout}>
-				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-					<path d="M16 17l5-5-5-5M21 12H9" />
-				</svg>
-			</button>
+			{#if isChatThread}
+				<button class="btn btn-ghost icon-btn" title="Back to chats" onclick={() => goto('/chat')}>
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M15 18l-6-6 6-6" />
+					</svg>
+				</button>
+				<span class="header-title">Team Chat</span>
+				<span class="header-spacer"></span>
+			{:else}
+				<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
+				<button class="btn btn-ghost icon-btn" title="Log out" onclick={handleLogout}>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+						<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+						<path d="M16 17l5-5-5-5M21 12H9" />
+					</svg>
+				</button>
+			{/if}
 		</header>
 
-		<main class="main-inner">
+		<main class="main-inner" class:full-bleed={isChatThread}>
 			{@render children()}
 		</main>
 
-		<nav class="bottom-nav">
-			{#each items as item (item.href)}
-				<a href={item.href} class="bottom-nav-link" class:active={isActive(item.href)}>
-					<span class="bottom-nav-icon-wrap">
-						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-							{@html item.icon}
-						</svg>
-						{#if item.href === '/chat' && auth.bootstrap?.hasUnreadChat}<span class="nav-unread-dot bottom"></span>{/if}
-					</span>
-					<span>{item.label.split(' ')[0]}</span>
+		{#if !isChatThread}
+			<nav class="bottom-nav">
+				{#each items as item (item.href)}
+					<a href={item.href} class="bottom-nav-link" class:active={isActive(item.href)}>
+						<span class="bottom-nav-icon-wrap">
+							<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+								{@html item.icon}
+							</svg>
+							{#if item.href === '/chat' && auth.bootstrap?.hasUnreadChat}<span class="nav-unread-dot bottom"></span>{/if}
+						</span>
+						<span>{item.label.split(' ')[0]}</span>
+					</a>
+				{/each}
+				<a href="/you" class="bottom-nav-link" class:active={isActive('/you')}>
+					<span class="bottom-nav-avatar">{initials(profile?.full_name ?? '?')}</span>
+					<span>You</span>
 				</a>
-			{/each}
-			<a href="/you" class="bottom-nav-link" class:active={isActive('/you')}>
-				<span class="bottom-nav-avatar">{initials(profile?.full_name ?? '?')}</span>
-				<span>You</span>
-			</a>
-		</nav>
+			</nav>
+		{/if}
 	</div>
 {/if}
 
@@ -119,6 +138,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: 10px;
 		padding: env(safe-area-inset-top) 16px 0 16px;
 		box-sizing: border-box;
 		background: var(--surface);
@@ -133,11 +153,27 @@
 		width: auto;
 	}
 
+	.header-title {
+		font-size: 15px;
+		font-weight: 700;
+	}
+
+	.header-spacer {
+		width: 32px;
+		flex: 0 0 auto;
+	}
+
 	.main-inner {
 		flex: 1;
 		min-height: 0;
 		padding: 16px 14px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
 		animation: fadeIn var(--dur) var(--ease);
+	}
+
+	.main-inner.full-bleed {
+		padding: 0;
+		display: flex;
+		flex-direction: column;
 	}
 
 	.bottom-nav {
@@ -159,11 +195,11 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 3px;
+		gap: 5px;
 		background: none;
 		border: none;
 		color: var(--muted-2);
-		font-size: 10px;
+		font-size: 10.5px;
 		font-weight: 500;
 		text-decoration: none;
 		transition: color var(--dur) var(--ease);
@@ -190,15 +226,15 @@
 	}
 
 	.bottom-nav-avatar {
-		width: 20px;
-		height: 20px;
+		width: 22px;
+		height: 22px;
 		border-radius: 50%;
 		background: var(--muted-2);
 		color: var(--surface);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-size: 9px;
+		font-size: 9.5px;
 		font-weight: 700;
 	}
 

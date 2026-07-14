@@ -19,6 +19,7 @@
 	let messages = $state<Msg[]>([]);
 	let text = $state('');
 	let photoFile = $state<File | null>(null);
+	let photoPreviewUrl = $state<string | null>(null);
 	let sending = $state(false);
 	let errorMsg = $state('');
 	let loading = $state(true);
@@ -163,7 +164,16 @@
 	});
 
 	function onPhotoChange(e: Event) {
-		photoFile = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
+		const file = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
+		if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+		photoFile = file;
+		photoPreviewUrl = file ? URL.createObjectURL(file) : null;
+	}
+
+	function clearPhoto() {
+		if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+		photoFile = null;
+		photoPreviewUrl = null;
 	}
 
 	async function send() {
@@ -177,10 +187,20 @@
 		try {
 			const client = await getSupabase();
 			let photoPath: string | null = null;
-			if (photoFile && restaurantId) {
+			if (photoFile) {
+				// Fail loudly instead of silently dropping the photo and sending a
+				// text-only message - that looked like "image upload is broken"
+				// with no indication anything had gone wrong.
+				if (!restaurantId) throw new Error("Couldn't determine which restaurant this chat belongs to - try reopening the conversation.");
+
 				photoPath = `${restaurantId}/${myId}/${Date.now()}-${photoFile.name}`;
+				console.log(`[chat] uploading photo to chat-photos/${photoPath} (${photoFile.size} bytes, ${photoFile.type})`);
 				const { error: uploadError } = await client.storage.from('chat-photos').upload(photoPath, photoFile);
-				if (uploadError) throw uploadError;
+				if (uploadError) {
+					console.error('[chat] photo upload failed', uploadError);
+					throw new Error(`Photo upload failed: ${uploadError.message}`);
+				}
+				console.log('[chat] photo uploaded successfully');
 			}
 
 			const { data: inserted, error: insertError } = await client
@@ -213,7 +233,7 @@
 			}
 
 			text = '';
-			photoFile = null;
+			clearPhoto();
 			scrollToBottom();
 		} catch (err) {
 			errorMsg = err instanceof Error ? err.message : 'Could not send that message.';
@@ -251,6 +271,15 @@
 
 	{#if errorMsg}<p class="field-error" style="margin: 0 16px 8px;">{errorMsg}</p>{/if}
 
+	{#if photoPreviewUrl}
+		<div class="composer-preview">
+			<img src={photoPreviewUrl} alt="Attachment preview" />
+			<button type="button" onclick={clearPhoto} aria-label="Remove photo">
+				<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+			</button>
+		</div>
+	{/if}
+
 	<div class="composer">
 		<label class="attach-btn">
 			<input type="file" accept="image/*" onchange={onPhotoChange} style="position: absolute; inset: 0; opacity: 0;" />
@@ -267,8 +296,8 @@
 	.thread {
 		display: flex;
 		flex-direction: column;
-		height: calc(100dvh - var(--header-h) - env(safe-area-inset-top) - var(--bottom-nav-h) - env(safe-area-inset-bottom));
-		margin: -16px -14px calc(-1 * (var(--bottom-nav-h) + env(safe-area-inset-bottom) + 16px));
+		flex: 1;
+		min-height: 0;
 	}
 	.messages {
 		flex: 1;
@@ -344,6 +373,35 @@
 		color: var(--muted-2);
 		margin-top: 3px;
 		padding: 0 4px;
+	}
+	.composer-preview {
+		position: relative;
+		display: inline-block;
+		margin: 0 16px 10px;
+		max-width: 140px;
+		flex: 0 0 auto;
+	}
+	.composer-preview img {
+		width: 100%;
+		max-height: 100px;
+		object-fit: cover;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--border);
+		display: block;
+	}
+	.composer-preview button {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		background: rgba(17, 19, 24, 0.7);
+		color: #fff;
+		border: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.composer {
 		flex: 0 0 auto;

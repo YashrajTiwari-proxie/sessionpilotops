@@ -19,7 +19,9 @@
 	<key>CFBundleVersion</key>
 	<string>0.1.0</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Used to scan the QR check-in code at your branch.</string>
+	<string>Used to scan the QR check-in code at your branch, and to take photos for chat, incident reports, and checklists.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used to attach photos to chat messages, incident reports, and checklists.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

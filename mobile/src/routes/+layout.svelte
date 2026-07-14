@@ -28,6 +28,15 @@
 {/if}
 
 <style>
+	/* A real touch-driven native shell needs more breathing room than the
+	   web app's mobile-breakpoint chrome (which shares screen space with a
+	   pointer-driven desktop layout) - taller header and a taller, better
+	   spaced tab bar for comfortable thumb targets. */
+	:global(:root) {
+		--header-h: 60px;
+		--bottom-nav-h: 72px;
+	}
+
 	/* tokens.css's .card-header is a tight flex row on phone-width screens,
 	   and .btn sets white-space: nowrap - without an explicit flex-shrink,
 	   a "View all" button can get squeezed below its own text width and
