@@ -110,12 +110,12 @@
 	}
 
 	.header {
-		height: 52px;
+		height: var(--mobile-header-h);
 		flex: 0 0 auto;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		padding: 0 16px;
+		padding: env(safe-area-inset-top) 16px 0 16px;
 		background: var(--surface, #fff);
 		border-bottom: 1px solid var(--border, #eee);
 		position: sticky;
@@ -141,7 +141,7 @@
 	.main {
 		flex: 1;
 		min-height: 0;
-		padding: 16px 14px calc(64px + 16px);
+		padding: 16px 14px calc(var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
 	}
 
 	.bottom-nav {
@@ -150,7 +150,7 @@
 		bottom: 0;
 		left: 0;
 		right: 0;
-		height: 64px;
+		height: var(--mobile-bottom-nav-h);
 		background: var(--surface, #fff);
 		border-top: 1px solid var(--border, #eee);
 		z-index: 20;

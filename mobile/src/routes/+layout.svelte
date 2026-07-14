@@ -28,6 +28,16 @@
 {/if}
 
 <style>
+	/* Single source of truth for the app shell's chrome sizes, referenced via
+	   env(safe-area-inset-*) everywhere the header/bottom-nav's actual footprint
+	   matters (content padding, the chat thread's full-bleed height) - so the
+	   UI never sits under the notch/dynamic island or gets clipped by the home
+	   indicator area behind the bottom nav. */
+	:global(:root) {
+		--mobile-header-h: 52px;
+		--mobile-bottom-nav-h: 64px;
+	}
+
 	.boot-screen {
 		min-height: 100dvh;
 		display: flex;
@@ -35,5 +45,7 @@
 		justify-content: center;
 		color: var(--muted-2, #6b7280);
 		font-size: 14px;
+		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+		box-sizing: border-box;
 	}
 </style>

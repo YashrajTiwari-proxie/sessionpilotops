@@ -21,7 +21,8 @@
 		align-items: center;
 		justify-content: center;
 		gap: 16px;
-		padding: 24px;
+		padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+		box-sizing: border-box;
 		text-align: center;
 	}
 

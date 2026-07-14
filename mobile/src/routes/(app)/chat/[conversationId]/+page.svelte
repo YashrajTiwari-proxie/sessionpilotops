@@ -265,8 +265,8 @@
 	.thread {
 		display: flex;
 		flex-direction: column;
-		height: calc(100dvh - 52px - 64px);
-		margin: -16px -14px calc(-64px - 16px);
+		height: calc(100dvh - var(--mobile-header-h) - env(safe-area-inset-top) - var(--mobile-bottom-nav-h) - env(safe-area-inset-bottom));
+		margin: -16px -14px calc(-1 * (var(--mobile-bottom-nav-h) + env(safe-area-inset-bottom) + 16px));
 	}
 	.messages {
 		flex: 1;

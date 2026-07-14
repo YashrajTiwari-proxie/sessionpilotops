@@ -74,7 +74,10 @@
 </script>
 
 <div class="screen">
-	<h1>Team Chat</h1>
+	<div class="page-header">
+		<h1>Team Chat</h1>
+		<a class="new-btn" href="/chat/new">+ New</a>
+	</div>
 
 	{#if loading}
 		<p class="muted">Loading…</p>
@@ -103,9 +106,20 @@
 		flex-direction: column;
 		gap: 16px;
 	}
+	.page-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
 	h1 {
 		font-size: 20px;
 		margin: 0;
+	}
+	.new-btn {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--primary-dark, #111);
+		text-decoration: none;
 	}
 	.list {
 		list-style: none;
