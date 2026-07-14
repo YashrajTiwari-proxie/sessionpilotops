@@ -51,8 +51,9 @@
 	// they need all the vertical room they can get for messages + composer,
 	// and the tab bar was leaving an awkward gap below the composer since two
 	// independently-sized fixed elements (composer safe-area padding, tab bar)
-	// had to line up exactly. Not /chat itself (the list).
-	let isChatThread = $derived(page.url.pathname.startsWith('/chat/'));
+	// had to line up exactly. Not /chat itself (the list) or /chat/new (the
+	// "start a chat" picker) - both are normal padded screens with the tab bar.
+	let isChatThread = $derived(page.url.pathname.startsWith('/chat/') && page.url.pathname !== '/chat/new');
 
 	function isActive(href: string) {
 		return page.url.pathname === href || page.url.pathname.startsWith(href + '/');
