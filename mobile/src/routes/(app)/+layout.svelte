@@ -1,13 +1,45 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { mobileNavForRole } from '$shared/nav';
+	import { filterByFeatures } from '$shared/nav';
 	import { auth } from '$lib/auth.svelte';
 
 	let { children } = $props();
 
+	// Fixed regardless of role - unlike the web app, this mobile client only
+	// ever built the employee-facing subset (no dashboard/schedule/employees/
+	// payroll/etc. screens exist here), so $shared/nav's mobileNavForRole
+	// (which assumes the full route set exists and varies by role) would
+	// point managers/owners at routes that 404 in this app's router.
+	const MOBILE_NAV_ITEMS = [
+		{
+			href: '/announcements',
+			label: 'Announcements',
+			icon: '<path d="M3 11l18-7-7 18-2.5-7.5L3 11z"/>',
+			featureKey: 'announcements'
+		},
+		{
+			href: '/chat',
+			label: 'Team Chat',
+			icon: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+			featureKey: 'chat'
+		},
+		{
+			href: '/my-shifts',
+			label: 'Shifts',
+			icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
+			featureKey: 'my_shifts'
+		},
+		{
+			href: '/checklists',
+			label: 'Checklists & Routines',
+			icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+			featureKey: 'checklists'
+		}
+	];
+
 	let profile = $derived(auth.bootstrap?.profile ?? null);
-	let items = $derived(mobileNavForRole(profile?.role, auth.bootstrap?.featureFlags));
+	let items = $derived(filterByFeatures(MOBILE_NAV_ITEMS, auth.bootstrap?.featureFlags));
 
 	function isActive(href: string) {
 		return page.url.pathname === href || page.url.pathname.startsWith(href + '/');
