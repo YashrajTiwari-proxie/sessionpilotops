@@ -2,6 +2,6 @@
 	import { goto } from '$app/navigation';
 
 	$effect(() => {
-		goto('/my-shifts', { replaceState: true });
+		goto('/dashboard', { replaceState: true });
 	});
 </script>

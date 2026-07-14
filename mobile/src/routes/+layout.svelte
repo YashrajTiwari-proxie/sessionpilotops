@@ -16,7 +16,7 @@
 		if (!auth.session && !onLogin) {
 			goto('/login');
 		} else if (auth.session && onLogin) {
-			goto('/my-shifts');
+			goto('/dashboard');
 		}
 	});
 </script>

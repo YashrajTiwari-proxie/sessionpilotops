@@ -13,7 +13,7 @@
 		submitting = true;
 		try {
 			await auth.login(identifier, password);
-			goto('/my-shifts');
+			goto('/dashboard');
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Something went wrong.';
 		} finally {

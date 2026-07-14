@@ -10,7 +10,7 @@
 			? "This screen hasn't been built for the mobile app yet - it's available on the desktop site."
 			: 'Something went wrong loading this screen.'}
 	</p>
-	<button class="btn" onclick={() => goto('/my-shifts')}>Back to My Shifts</button>
+	<button class="btn" onclick={() => goto('/dashboard')}>Back to Dashboard</button>
 </div>
 
 <style>

@@ -13,6 +13,11 @@
 	// point managers/owners at routes that 404 in this app's router.
 	const MOBILE_NAV_ITEMS = [
 		{
+			href: '/dashboard',
+			label: 'Dashboard',
+			icon: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>'
+		},
+		{
 			href: '/announcements',
 			label: 'Announcements',
 			icon: '<path d="M3 11l18-7-7 18-2.5-7.5L3 11z"/>',
