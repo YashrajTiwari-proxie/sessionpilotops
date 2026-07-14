@@ -1,22 +1,38 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { getSupabase } from '$lib/mobileSupabase';
 	import { auth } from '$lib/auth.svelte';
-	import { conversationLabel } from '$lib/chatLabel';
+	import { loadDirectContacts } from '$lib/chatContacts';
 
 	type ConversationRow = { id: string; type: 'team' | 'direct' | 'shift'; branch_id: string | null; shift_date: string | null };
-	type ConversationSummary = { id: string; label: string; lastMessage: string | null; lastMessageAt: string | null; unread: boolean; otherProfileId: string | null };
-	type Teammate = { id: string; full_name: string; avatar_url: string | null; role: string };
+	type ConversationSummary = {
+		id: string;
+		label: string;
+		avatarUrl: string | null;
+		isGroup: boolean;
+		lastMessage: string | null;
+		lastMessageAt: string | null;
+		unread: boolean;
+	};
 
 	let conversations = $state<ConversationSummary[]>([]);
-	let otherTeammates = $state<Teammate[]>([]);
 	let loading = $state(true);
-	let startingId = $state<string | null>(null);
-	let error = $state<string | null>(null);
+
+	function initialsOf(name: string) {
+		return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+	}
+
+	function formatListTime(iso: string) {
+		const d = new Date(iso);
+		const now = new Date();
+		const isToday = d.toDateString() === now.toDateString();
+		if (isToday) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+		const yesterday = new Date(now.getTime() - 86400000);
+		if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+		return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+	}
 
 	async function load() {
 		loading = true;
-		error = null;
 		const supabase = await getSupabase();
 		const myId = auth.user?.id;
 		const restaurantId = auth.bootstrap?.profile?.restaurant_id;
@@ -25,34 +41,32 @@
 			return;
 		}
 
-		const [membershipsRes, teammatesRes] = await Promise.all([
+		const [membershipsRes, directContacts] = await Promise.all([
 			supabase
 				.from('chat_conversation_members')
 				.select('conversation_id, chat_conversations(id, type, branch_id, shift_date)')
 				.eq('profile_id', myId),
-			supabase.from('profiles').select('id, full_name, avatar_url, role').eq('restaurant_id', restaurantId).neq('id', myId).order('full_name')
+			loadDirectContacts(supabase, myId, restaurantId)
 		]);
 
 		const convos = (membershipsRes.data ?? [])
 			.map((m) => (Array.isArray(m.chat_conversations) ? m.chat_conversations[0] : m.chat_conversations))
 			.filter((c): c is ConversationRow => Boolean(c));
 
-		// Map each direct conversation to the other person in it, so teammates
-		// who already have a thread don't get listed twice below.
-		const directConvoIds = convos.filter((c) => c.type === 'direct').map((c) => c.id);
-		const otherProfileByConvo = new Map<string, string>();
-		if (directConvoIds.length) {
-			const { data: members } = await supabase
-				.from('chat_conversation_members')
-				.select('conversation_id, profile_id')
-				.in('conversation_id', directConvoIds)
-				.neq('profile_id', myId);
-			for (const m of members ?? []) otherProfileByConvo.set(m.conversation_id, m.profile_id);
-		}
-
 		const summaries = await Promise.all(
 			convos.map(async (c) => {
-				const label = await conversationLabel(supabase, c, myId);
+				let label = 'Team Chat';
+				let avatarUrl: string | null = null;
+				let isGroup = true;
+
+				if (c.type === 'shift') {
+					label = c.shift_date ? `Shift · ${new Date(c.shift_date).toLocaleDateString()}` : 'Shift group';
+				} else if (c.type === 'direct') {
+					const contact = directContacts.get(c.id);
+					label = contact?.full_name ?? 'Direct message';
+					avatarUrl = contact?.avatar_url ?? null;
+					isGroup = false;
+				}
 
 				const { data: lastMsgRows } = await supabase
 					.from('chat_messages')
@@ -71,135 +85,60 @@
 
 				const unread = Boolean(lastMsg && lastMsg.sender_id !== myId && (!receipt?.last_read_at || new Date(lastMsg.created_at) > new Date(receipt.last_read_at)));
 
-				return {
-					id: c.id,
-					label,
-					lastMessage: lastMsg?.body ?? null,
-					lastMessageAt: lastMsg?.created_at ?? null,
-					unread,
-					otherProfileId: otherProfileByConvo.get(c.id) ?? null
-				};
+				return { id: c.id, label, avatarUrl, isGroup, lastMessage: lastMsg?.body ?? null, lastMessageAt: lastMsg?.created_at ?? null, unread };
 			})
 		);
 
 		summaries.sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime());
 		conversations = summaries;
-
-		// Every other org member should be reachable here, not just people who
-		// already happen to have a conversation - otherwise there's no way to
-		// message someone for the first time.
-		const alreadyContacted = new Set(summaries.map((s) => s.otherProfileId).filter((id): id is string => Boolean(id)));
-		otherTeammates = (teammatesRes.data ?? []).filter((t) => !alreadyContacted.has(t.id));
-
 		loading = false;
 	}
 
 	$effect(() => {
 		load();
 	});
-
-	function initialsOf(name: string) {
-		return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
-	}
-
-	async function startChat(teammate: Teammate) {
-		error = null;
-		startingId = teammate.id;
-		try {
-			const supabase = await getSupabase();
-			const myId = auth.user?.id;
-			const restaurantId = auth.bootstrap?.profile?.restaurant_id;
-			if (!myId || !restaurantId) return;
-
-			const { data: directConvos } = await supabase.from('chat_conversations').select('id').eq('restaurant_id', restaurantId).eq('type', 'direct');
-			const convIds = (directConvos ?? []).map((c) => c.id);
-
-			if (convIds.length) {
-				const { data: members } = await supabase.from('chat_conversation_members').select('conversation_id, profile_id').in('conversation_id', convIds);
-				const byConv = new Map<string, Set<string>>();
-				for (const m of members ?? []) {
-					const set = byConv.get(m.conversation_id) ?? new Set<string>();
-					set.add(m.profile_id);
-					byConv.set(m.conversation_id, set);
-				}
-				for (const [convId, memberSet] of byConv) {
-					if (memberSet.size === 2 && memberSet.has(myId) && memberSet.has(teammate.id)) {
-						goto(`/chat/${convId}`);
-						return;
-					}
-				}
-			}
-
-			// Generate the id ourselves and skip .select(): asking Postgres to
-			// return the new row re-runs the SELECT policy against it, which
-			// can't see this same in-progress INSERT's row yet.
-			const conversationId = crypto.randomUUID();
-			const { error: createError } = await supabase
-				.from('chat_conversations')
-				.insert({ id: conversationId, restaurant_id: restaurantId, type: 'direct', created_by: myId });
-			if (createError) throw createError;
-
-			const { error: selfError } = await supabase.from('chat_conversation_members').insert({ conversation_id: conversationId, profile_id: myId });
-			if (selfError) throw selfError;
-
-			const { error: memberError } = await supabase.from('chat_conversation_members').insert({ conversation_id: conversationId, profile_id: teammate.id });
-			if (memberError) throw memberError;
-
-			goto(`/chat/${conversationId}`);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not start that conversation.';
-		} finally {
-			startingId = null;
-		}
-	}
 </script>
 
 <div class="page-header">
 	<div>
 		<h1 class="page-title">Team Chat</h1>
 	</div>
+	<a class="btn btn-primary icon-btn" href="/chat/new" aria-label="New chat">
+		<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M12 5v14M5 12h14" />
+		</svg>
+	</a>
 </div>
-
-{#if error}<p class="field-error" style="margin-bottom: 13px;">{error}</p>{/if}
 
 {#if loading}
 	<p class="empty-state">Loading…</p>
+{:else if conversations.length === 0}
+	<p class="empty-state">No conversations yet - tap + to start one.</p>
 {:else}
-	{#if conversations.length > 0}
-		<div class="card" style="margin-bottom: 14px;">
-			{#each conversations as c (c.id)}
-				<a class="list-row conv-row" href={`/chat/${c.id}`}>
-					<div style="min-width: 0;">
-						<p class="row-title conv-label">
-							{c.label}
-							{#if c.unread}<span class="dot"></span>{/if}
-						</p>
-						{#if c.lastMessage}<p class="row-meta conv-preview">{c.lastMessage}</p>{/if}
-					</div>
-				</a>
-			{/each}
-		</div>
-	{/if}
-
 	<div class="card">
-		<div class="card-header"><span class="card-title">{conversations.length > 0 ? 'Everyone Else' : 'Everyone'}</span></div>
-		<div class="card-body" style="padding: 0;">
-			{#if otherTeammates.length === 0}
-				<p class="empty-state">{conversations.length > 0 ? "You're in touch with everyone." : 'No teammates found.'}</p>
-			{:else}
-				{#each otherTeammates as teammate (teammate.id)}
-					<button class="list-row teammate-row" disabled={startingId === teammate.id} onclick={() => startChat(teammate)}>
-						{#if teammate.avatar_url}
-							<img src={teammate.avatar_url} alt="" class="avatar" />
-						{:else}
-							<span class="avatar">{initialsOf(teammate.full_name)}</span>
-						{/if}
-						<span class="row-title" style="flex: 1;">{teammate.full_name}</span>
-						{#if startingId === teammate.id}<span class="row-meta">Opening…</span>{/if}
-					</button>
-				{/each}
-			{/if}
-		</div>
+		{#each conversations as c (c.id)}
+			<a class="list-row conv-row" href={`/chat/${c.id}`}>
+				{#if c.avatarUrl}
+					<img src={c.avatarUrl} alt="" class="avatar conv-avatar" />
+				{:else if c.isGroup}
+					<span class="avatar conv-avatar group-avatar">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+						</svg>
+					</span>
+				{:else}
+					<span class="avatar conv-avatar">{initialsOf(c.label)}</span>
+				{/if}
+				<div class="conv-body">
+					<p class="row-title conv-label">{c.label}</p>
+					{#if c.lastMessage}<p class="row-meta conv-preview">{c.lastMessage}</p>{/if}
+				</div>
+				<div class="conv-meta">
+					{#if c.lastMessageAt}<span class="conv-time">{formatListTime(c.lastMessageAt)}</span>{/if}
+					{#if c.unread}<span class="dot"></span>{/if}
+				</div>
+			</a>
+		{/each}
 	</div>
 {/if}
 
@@ -207,37 +146,46 @@
 	.conv-row {
 		text-decoration: none;
 		color: inherit;
-		display: block;
+		gap: 12px;
+	}
+	.conv-avatar {
+		width: 44px;
+		height: 44px;
+		font-size: 15px;
+		flex: 0 0 auto;
+		object-fit: cover;
+	}
+	.group-avatar {
+		background: var(--muted-2);
+	}
+	.conv-body {
+		flex: 1;
+		min-width: 0;
 	}
 	.conv-label {
-		display: flex;
-		align-items: center;
-		gap: 6px;
+		margin-bottom: 2px;
 	}
 	.conv-preview {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		max-width: 260px;
 	}
-	.dot {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--danger);
+	.conv-meta {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 6px;
 		flex: 0 0 auto;
 	}
-	.teammate-row {
-		width: 100%;
-		background: none;
-		border: none;
-		font-size: inherit;
-		font-family: inherit;
-		text-align: left;
-		cursor: pointer;
+	.conv-time {
+		font-size: 11px;
+		color: var(--muted-2);
 	}
-	.teammate-row:disabled {
-		opacity: 0.6;
-		cursor: not-allowed;
+	.dot {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--primary);
+		align-self: flex-end;
 	}
 </style>
