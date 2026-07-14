@@ -4,6 +4,8 @@
 	import { goto } from '$app/navigation';
 	import { getSupabase } from '$lib/mobileSupabase';
 	import { auth } from '$lib/auth.svelte';
+	import { conversationLabel } from '$lib/chatLabel';
+	import { chatUi } from '$lib/chatUi.svelte';
 
 	type Msg = {
 		id: string;
@@ -68,6 +70,7 @@
 				return;
 			}
 			restaurantId = conversation.restaurant_id;
+			chatUi.setThreadTitle(await conversationLabel(client, conversation, myId));
 
 			await client
 				.from('chat_read_receipts')
@@ -160,6 +163,7 @@
 			cancelled = true;
 			if (channel) getSupabase().then((client) => client.removeChannel(channel!));
 			if (pollId) clearInterval(pollId);
+			chatUi.setThreadTitle(null);
 		};
 	});
 

@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { filterByFeatures } from '$shared/nav';
 	import { auth } from '$lib/auth.svelte';
+	import { chatUi } from '$lib/chatUi.svelte';
 
 	let { children } = $props();
 
@@ -50,8 +51,8 @@
 	// they need all the vertical room they can get for messages + composer,
 	// and the tab bar was leaving an awkward gap below the composer since two
 	// independently-sized fixed elements (composer safe-area padding, tab bar)
-	// had to line up exactly. Not /chat (the list) or /chat/new (the picker).
-	let isChatThread = $derived(page.url.pathname.startsWith('/chat/') && page.url.pathname !== '/chat/new');
+	// had to line up exactly. Not /chat itself (the list).
+	let isChatThread = $derived(page.url.pathname.startsWith('/chat/'));
 
 	function isActive(href: string) {
 		return page.url.pathname === href || page.url.pathname.startsWith(href + '/');
@@ -78,7 +79,7 @@
 						<path d="M15 18l-6-6 6-6" />
 					</svg>
 				</button>
-				<span class="header-title">Team Chat</span>
+				<span class="header-title">{chatUi.threadTitle ?? 'Chat'}</span>
 				<span class="header-spacer"></span>
 			{:else}
 				<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
