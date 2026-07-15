@@ -8,16 +8,19 @@
 -- under the hood (a trigger + pg_net.http_post) - authored directly here
 -- instead since self-hosted Supabase doesn't ship that dashboard feature.
 --
--- The URL and shared secret are read from Postgres settings rather than
--- hardcoded, so nothing sensitive ends up in this (committed) file. Set them
--- once per environment via the SQL editor (NOT as a migration):
+-- The URL and shared secret are stored in Supabase Vault rather than
+-- hardcoded, so nothing sensitive ends up in this (committed) file. Vault is
+-- a direct table read (not a session-scoped setting), so - unlike Postgres
+-- GUC settings via `alter database ... set ...` - it doesn't require a fresh
+-- connection to pick up a change. Set them once per environment via the SQL
+-- editor (NOT as a migration):
 --
---   alter database postgres set app.settings.push_dispatch_url = 'https://your-domain/api/internal/push-dispatch';
---   alter database postgres set app.settings.push_webhook_secret = '<same value as the app's PUSH_WEBHOOK_SECRET env var>';
+--   select vault.create_secret('https://your-domain/api/internal/push-dispatch', 'push_dispatch_url');
+--   select vault.create_secret('<same value as the app's PUSH_WEBHOOK_SECRET env var>', 'push_webhook_secret');
 --
--- (existing connections need to reconnect to pick up a changed setting - the
--- SQL editor's next query will already be a fresh connection.) See
--- PUSH_NOTIFICATIONS_SETUP.md for the full walkthrough.
+-- (if you already ran the old GUC-based version of this migration, this
+-- replace is safe to re-run - it just swaps how the two values are read.)
+-- See PUSH_NOTIFICATIONS_SETUP.md for the full walkthrough.
 
 create extension if not exists pg_net schema extensions;
 
@@ -28,9 +31,12 @@ security definer
 set search_path = public
 as $$
 declare
-	webhook_url text := current_setting('app.settings.push_dispatch_url', true);
-	webhook_secret text := current_setting('app.settings.push_webhook_secret', true);
+	webhook_url text;
+	webhook_secret text;
 begin
+	select decrypted_secret into webhook_url from vault.decrypted_secrets where name = 'push_dispatch_url';
+	select decrypted_secret into webhook_secret from vault.decrypted_secrets where name = 'push_webhook_secret';
+
 	if webhook_url is null or webhook_secret is null or webhook_url = '' or webhook_secret = '' then
 		-- Not configured yet (see PUSH_NOTIFICATIONS_SETUP.md) - skip quietly
 		-- rather than fail every chat message insert.
@@ -55,6 +61,8 @@ begin
 	return new;
 end;
 $$;
+
+drop trigger if exists chat_messages_push_notify on chat_messages;
 
 create trigger chat_messages_push_notify
 after insert on chat_messages

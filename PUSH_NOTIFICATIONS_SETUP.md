@@ -38,14 +38,14 @@ Flip `APNS_PRODUCTION` to `true` once you're sending from TestFlight/App Store b
 
 Chat messages are inserted directly by the web and mobile apps (no server API in the middle), so the only reliable point to catch "a message was sent" is the database itself. `supabase/migrations/0042_chat_push_webhook.sql` already creates the trigger (uses `pg_net`, which ships with self-hosted Supabase's Postgres image) - paste it into the SQL editor like any other migration in this repo.
 
-That trigger reads its target URL and secret from Postgres settings, **not** from the migration file itself (so nothing sensitive is committed to git). Run this once per environment, in the SQL editor, after the migration:
+That trigger reads its target URL and secret from **Supabase Vault**, **not** from the migration file itself (so nothing sensitive is committed to git). Vault is a direct table read, not a session-scoped Postgres setting - unlike an `alter database ... set ...` approach, it doesn't require a fresh connection to take effect, which matters because Supabase Studio's SQL editor doesn't reliably give you one per query. Run this once per environment, in the SQL editor, after the migration:
 
 ```sql
-alter database postgres set app.settings.push_dispatch_url = 'https://your-actual-domain/api/internal/push-dispatch';
-alter database postgres set app.settings.push_webhook_secret = '<the same PUSH_WEBHOOK_SECRET value from step 3>';
+select vault.create_secret('https://your-actual-domain/api/internal/push-dispatch', 'push_dispatch_url');
+select vault.create_secret('<the same PUSH_WEBHOOK_SECRET value from step 3>', 'push_webhook_secret');
 ```
 
-(If your self-hosted Postgres isn't reachable at `your-actual-domain` under database name `postgres`, adjust accordingly - `postgres` is the default self-hosted database name.) New connections pick up the setting immediately; the SQL editor's next query already uses a fresh one, so no restart is needed.
+To check what's currently stored (without revealing the secret value itself), run `select name, created_at from vault.secrets;` - you should see both `push_dispatch_url` and `push_webhook_secret` listed. If you need to change a value later, use `select vault.update_secret(id, new_value)` (look up the `id` from `vault.secrets` first) rather than creating a duplicate.
 
 Announcements don't need this trigger - `src/lib/server/announcements.ts` already calls the dispatch logic directly (in-process) after creating one, since that path already goes through the server.
 

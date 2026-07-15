@@ -4,7 +4,11 @@ import { type Handle, json, redirect } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$env/static/public';
 
-const PUBLIC_PATH_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth', '/kiosk', '/api/mobile/auth'];
+// /api/internal is unauthenticated-by-session on purpose - it's called
+// server-to-server by a Postgres trigger (see supabase/migrations/0042_chat_push_webhook.sql),
+// which has no user session/cookie at all, and authenticates via its own
+// shared-secret header instead (checked inside the route handler itself).
+const PUBLIC_PATH_PREFIXES = ['/login', '/signup', '/forgot-password', '/auth', '/kiosk', '/api/mobile/auth', '/api/internal'];
 const MOBILE_API_PREFIX = '/api/mobile';
 
 // The Tauri mobile app has no cookie jar shared with this server, so its
