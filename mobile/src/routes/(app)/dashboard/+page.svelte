@@ -27,6 +27,7 @@
 	let error = $state<string | null>(null);
 	let scanning = $state(false);
 	let now = $state(new Date());
+	let hasLoadedOnce = false;
 
 	let firstName = $derived((auth.bootstrap?.profile?.full_name ?? 'there').split(' ')[0]);
 	let hour = new Date().getHours();
@@ -34,11 +35,15 @@
 	let dateLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
 	async function load() {
-		loading = true;
+		// Only the very first fetch should blank the page - refreshing after an
+		// action (e.g. a QR scan) must never wipe tasks/checklists/announcements
+		// the user is already looking at just to update the clock card.
+		if (!hasLoadedOnce) loading = true;
 		try {
 			data = await api.get<DashboardData>('/api/mobile/dashboard');
 		} finally {
 			loading = false;
+			hasLoadedOnce = true;
 		}
 	}
 

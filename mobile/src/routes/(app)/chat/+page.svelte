@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { RealtimeChannel } from '@supabase/supabase-js';
 	import { getSupabase } from '$lib/mobileSupabase';
 	import { auth } from '$lib/auth.svelte';
 	import { loadDirectContacts } from '$lib/chatContacts';
@@ -16,6 +17,7 @@
 
 	let conversations = $state<ConversationSummary[]>([]);
 	let loading = $state(true);
+	let hasLoadedOnce = false;
 
 	function initialsOf(name: string) {
 		return name.split(' ').map((p) => p[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
@@ -32,7 +34,10 @@
 	}
 
 	async function load() {
-		loading = true;
+		// Only the very first fetch should show a loading state - refreshes
+		// after that (e.g. a realtime update that fell back to a full reload)
+		// must never blank out a list the user is actively looking at.
+		if (!hasLoadedOnce) loading = true;
 		const supabase = await getSupabase();
 		const myId = auth.user?.id;
 		const restaurantId = auth.bootstrap?.profile?.restaurant_id;
@@ -92,10 +97,58 @@
 		summaries.sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime());
 		conversations = summaries;
 		loading = false;
+		hasLoadedOnce = true;
+		auth.setHasUnreadChat(summaries.some((s) => s.unread));
+	}
+
+	/** Patches the one affected row in place - no network round-trip, no
+	 * loading state, no flash. Falls back to a full (still non-blocking)
+	 * reload only for the rare case of a conversation we don't know about yet
+	 * (e.g. someone just started a new DM with you). */
+	function applyIncomingMessage(row: any) {
+		const idx = conversations.findIndex((c) => c.id === row.conversation_id);
+		if (idx === -1) {
+			load();
+			return;
+		}
+
+		const isMine = row.sender_id === auth.user?.id;
+		const next = [...conversations];
+		next[idx] = {
+			...next[idx],
+			lastMessage: row.body ?? (row.photo_path ? '📷 Photo' : next[idx].lastMessage),
+			lastMessageAt: row.created_at,
+			unread: next[idx].unread || !isMine
+		};
+		next.sort((a, b) => new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime());
+		conversations = next;
+		auth.setHasUnreadChat(next.some((c) => c.unread));
 	}
 
 	$effect(() => {
 		load();
+	});
+
+	// The list only ever fetched once on mount - a message arriving in any
+	// conversation while you're sitting on this screen wouldn't move it to the
+	// top or clear/set the unread dot until you navigated away and back.
+	$effect(() => {
+		let channel: RealtimeChannel | undefined;
+		let cancelled = false;
+
+		(async () => {
+			const supabase = await getSupabase();
+			if (cancelled) return;
+			channel = supabase
+				.channel('chat-list-updates')
+				.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => applyIncomingMessage(payload.new))
+				.subscribe();
+		})();
+
+		return () => {
+			cancelled = true;
+			channel?.unsubscribe();
+		};
 	});
 </script>
 
