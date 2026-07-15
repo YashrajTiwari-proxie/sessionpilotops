@@ -28,12 +28,16 @@ async function getProviderToken(config: ApnsConfig): Promise<string> {
 	return token;
 }
 
-/** Sends to each iOS token individually - returns tokens that should be deleted (unregistered/invalid). */
-export async function sendApns(config: ApnsConfig, tokens: string[], notification: PushNotification): Promise<string[]> {
-	if (tokens.length === 0) return [];
+export type SendResult = { succeeded: number; deadTokens: string[]; errors: string[] };
+
+/** Sends to each iOS token individually. */
+export async function sendApns(config: ApnsConfig, tokens: string[], notification: PushNotification): Promise<SendResult> {
+	if (tokens.length === 0) return { succeeded: 0, deadTokens: [], errors: [] };
 	const providerToken = await getProviderToken(config);
 	const host = config.production ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com';
 	const deadTokens: string[] = [];
+	const errors: string[] = [];
+	let succeeded = 0;
 
 	await Promise.all(
 		tokens.map(async (token) => {
@@ -51,16 +55,21 @@ export async function sendApns(config: ApnsConfig, tokens: string[], notificatio
 				})
 			});
 
-			if (!res.ok) {
-				const json = await res.json().catch(() => null);
-				if (res.status === 410 || json?.reason === 'BadDeviceToken' || json?.reason === 'Unregistered') {
-					deadTokens.push(token);
-				} else {
-					console.error(`[push] APNs send failed for a token: ${res.status} ${JSON.stringify(json)}`);
-				}
+			if (res.ok) {
+				succeeded++;
+				return;
+			}
+
+			const json = await res.json().catch(() => null);
+			if (res.status === 410 || json?.reason === 'BadDeviceToken' || json?.reason === 'Unregistered') {
+				deadTokens.push(token);
+			} else {
+				const message = `APNs ${res.status} ${json?.reason ?? ''}: ${JSON.stringify(json)}`;
+				errors.push(message);
+				console.error(`[push] ${message}`);
 			}
 		})
 	);
 
-	return deadTokens;
+	return { succeeded, deadTokens, errors };
 }

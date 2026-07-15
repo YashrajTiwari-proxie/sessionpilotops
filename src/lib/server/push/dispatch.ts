@@ -84,7 +84,9 @@ async function resolveAnnouncementRecipients(record: AnnouncementPayload['record
 	return (data ?? []).map((p) => p.id);
 }
 
-export async function dispatchPush(payload: PushDispatchPayload): Promise<{ sent: number; deadTokensRemoved: number }> {
+export type DispatchResult = { attempted: number; sent: number; deadTokensRemoved: number; errors: string[] };
+
+export async function dispatchPush(payload: PushDispatchPayload): Promise<DispatchResult> {
 	const supabase = getSupabaseAdmin();
 
 	let recipientIds: string[];
@@ -107,7 +109,7 @@ export async function dispatchPush(payload: PushDispatchPayload): Promise<{ sent
 		};
 	}
 
-	if (recipientIds.length === 0) return { sent: 0, deadTokensRemoved: 0 };
+	if (recipientIds.length === 0) return { attempted: 0, sent: 0, deadTokensRemoved: 0, errors: [] };
 
 	const { data: tokenRows } = await supabase.from('push_tokens').select('token, platform').in('profile_id', recipientIds);
 	const androidTokens = (tokenRows ?? []).filter((t) => t.platform === 'android').map((t) => t.token);
@@ -116,25 +118,36 @@ export async function dispatchPush(payload: PushDispatchPayload): Promise<{ sent
 	const fcmServiceAccount = getFcmServiceAccount();
 	const apnsConfig = getApnsConfig();
 
-	const [deadAndroid, deadIos] = await Promise.all([
+	const errors: string[] = [];
+	if (androidTokens.length > 0 && !fcmServiceAccount) errors.push('FCM_SERVICE_ACCOUNT_JSON is not configured - Android tokens were skipped.');
+	if (iosTokens.length > 0 && !apnsConfig) errors.push('APNS_* env vars are not fully configured - iOS tokens were skipped.');
+
+	const [fcmResult, apnsResult] = await Promise.all([
 		fcmServiceAccount
 			? sendFcm(fcmServiceAccount, androidTokens, notification).catch((err) => {
-					console.error('[push] FCM batch failed', err);
-					return [] as string[];
+					const message = `FCM batch failed: ${err instanceof Error ? err.message : String(err)}`;
+					console.error(`[push] ${message}`);
+					return { succeeded: 0, deadTokens: [], errors: [message] };
 				})
-			: Promise.resolve([] as string[]),
+			: { succeeded: 0, deadTokens: [] as string[], errors: [] as string[] },
 		apnsConfig
 			? sendApns(apnsConfig, iosTokens, notification).catch((err) => {
-					console.error('[push] APNs batch failed', err);
-					return [] as string[];
+					const message = `APNs batch failed: ${err instanceof Error ? err.message : String(err)}`;
+					console.error(`[push] ${message}`);
+					return { succeeded: 0, deadTokens: [], errors: [message] };
 				})
-			: Promise.resolve([] as string[])
+			: { succeeded: 0, deadTokens: [] as string[], errors: [] as string[] }
 	]);
 
-	const deadTokens = [...deadAndroid, ...deadIos];
+	const deadTokens = [...fcmResult.deadTokens, ...apnsResult.deadTokens];
 	if (deadTokens.length > 0) {
 		await supabase.from('push_tokens').delete().in('token', deadTokens);
 	}
 
-	return { sent: androidTokens.length + iosTokens.length, deadTokensRemoved: deadTokens.length };
+	return {
+		attempted: androidTokens.length + iosTokens.length,
+		sent: fcmResult.succeeded + apnsResult.succeeded,
+		deadTokensRemoved: deadTokens.length,
+		errors: [...errors, ...fcmResult.errors, ...apnsResult.errors]
+	};
 }

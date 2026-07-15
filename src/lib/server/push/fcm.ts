@@ -44,11 +44,15 @@ async function getAccessToken(serviceAccount: ServiceAccount): Promise<string> {
 	return cachedAccessToken.token;
 }
 
-/** Sends to each Android token individually - returns tokens that should be deleted (unregistered/invalid). */
-export async function sendFcm(serviceAccount: ServiceAccount, tokens: string[], notification: PushNotification): Promise<string[]> {
-	if (tokens.length === 0) return [];
+export type SendResult = { succeeded: number; deadTokens: string[]; errors: string[] };
+
+/** Sends to each Android token individually. */
+export async function sendFcm(serviceAccount: ServiceAccount, tokens: string[], notification: PushNotification): Promise<SendResult> {
+	if (tokens.length === 0) return { succeeded: 0, deadTokens: [], errors: [] };
 	const accessToken = await getAccessToken(serviceAccount);
 	const deadTokens: string[] = [];
+	const errors: string[] = [];
+	let succeeded = 0;
 
 	await Promise.all(
 		tokens.map(async (token) => {
@@ -67,17 +71,22 @@ export async function sendFcm(serviceAccount: ServiceAccount, tokens: string[], 
 				})
 			});
 
-			if (!res.ok) {
-				const json = await res.json().catch(() => null);
-				const status = json?.error?.status;
-				if (status === 'UNREGISTERED' || status === 'NOT_FOUND' || status === 'INVALID_ARGUMENT') {
-					deadTokens.push(token);
-				} else {
-					console.error(`[push] FCM send failed for a token: ${JSON.stringify(json)}`);
-				}
+			if (res.ok) {
+				succeeded++;
+				return;
+			}
+
+			const json = await res.json().catch(() => null);
+			const status = json?.error?.status;
+			if (status === 'UNREGISTERED' || status === 'NOT_FOUND' || status === 'INVALID_ARGUMENT') {
+				deadTokens.push(token);
+			} else {
+				const message = `FCM ${res.status} ${status ?? ''}: ${json?.error?.message ?? JSON.stringify(json)}`;
+				errors.push(message);
+				console.error(`[push] ${message}`);
 			}
 		})
 	);
 
-	return deadTokens;
+	return { succeeded, deadTokens, errors };
 }
