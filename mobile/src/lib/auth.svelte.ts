@@ -84,7 +84,7 @@ export const auth = {
 			if (session) {
 				try {
 					await loadBootstrap();
-					registerAndSyncPushToken(session.user.id).catch(() => {});
+					registerAndSyncPushToken().catch(() => {});
 					subscribeToChatUnread(session.user.id).catch(() => {});
 				} catch (err) {
 					// A failure here (expired/invalid persisted session, a
@@ -131,13 +131,13 @@ export const auth = {
 			console.error('[auth] bootstrap load failed after login', err);
 		}
 
-		registerAndSyncPushToken(result.session.user.id).catch(() => {});
+		registerAndSyncPushToken().catch(() => {});
 		subscribeToChatUnread(result.session.user.id).catch(() => {});
 	},
 
 	async logout() {
 		const supabase = await getSupabase();
-		if (user) await deregisterPushToken(user.id).catch(() => {});
+		if (user) await deregisterPushToken().catch(() => {});
 		await unsubscribeFromChatUnread();
 		await supabase.auth.signOut();
 		session = null;
