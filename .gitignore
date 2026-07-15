@@ -24,6 +24,15 @@ CREDENTIALS.md
 LOGINS.md
 INFRASTRUCTURE.md
 
+# Firebase credentials - service account keys and per-environment app config,
+# provisioned manually per machine per PUSH_NOTIFICATIONS_SETUP.md, never committed.
+*firebase-adminsdk*.json
+google-services.json
+
+# Apple Push Notification Auth Keys (Apple Developer portal names these
+# AuthKey_<keyId>.p8) - same as above, provisioned manually, never committed.
+AuthKey_*.p8
+
 # Offline reference material, not part of the app
 ContractMaker/
 

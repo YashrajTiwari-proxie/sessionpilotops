@@ -31,6 +31,7 @@
 		"@supabase/supabase-js": "^2.110.1",
 		"@sveltejs/adapter-vercel": "^6.3.4",
 		"docx": "^9.7.1",
+		"jose": "^5.9.6",
 		"leaflet": "^1.9.4",
 		"pdfkit": "^0.19.1",
 		"playwright": "^1.61.1",

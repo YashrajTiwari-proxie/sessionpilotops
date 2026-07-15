@@ -26,7 +26,6 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".debug"
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
@@ -70,3 +69,4 @@ dependencies {
 }
 
 apply(from = "tauri.build.gradle.kts")
+apply(plugin = "com.google.gms.google-services")

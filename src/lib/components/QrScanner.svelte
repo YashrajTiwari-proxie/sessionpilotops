@@ -13,6 +13,25 @@
 	let videoEl: HTMLVideoElement | null = $state(null);
 	let scanner: QrScannerLib | null = null;
 	let cameraError = $state('');
+	let engineError = $state('');
+	let slowHint = $state(false);
+
+	// qr-scanner's default onDecodeError only console.logs anything that
+	// isn't a plain "no code in this frame" miss - on a device this silently
+	// swallows a genuinely broken scan engine (e.g. the native BarcodeDetector
+	// API hanging/timing out, or its WASM fallback worker failing to load
+	// under Tauri's asset scheme), and the camera just sits there looking
+	// like it's working forever with nothing to tell the user (or us) why.
+	// Surface anything that isn't the expected miss instead.
+	let consecutiveRealErrors = 0;
+	function handleDecodeError(err: unknown) {
+		if (err === QrScannerLib.NO_QR_CODE_FOUND) return;
+		consecutiveRealErrors++;
+		console.error('[qr-scanner] decode error', err);
+		if (consecutiveRealErrors >= 5) {
+			engineError = "Scanning isn't working on this device right now. Try closing and reopening the scanner, or ask your manager to use the time clock at your branch instead.";
+		}
+	}
 
 	onMount(async () => {
 		if (!videoEl) return;
@@ -23,9 +42,17 @@
 					scanner?.stop();
 					onResult(result.data);
 				},
-				{ highlightScanRegion: true, highlightCodeOutline: true, preferredCamera: 'environment' }
+				{
+					highlightScanRegion: true,
+					highlightCodeOutline: true,
+					preferredCamera: 'environment',
+					onDecodeError: handleDecodeError
+				}
 			);
 			await scanner.start();
+			setTimeout(() => {
+				if (scanner && !engineError) slowHint = true;
+			}, 8000);
 		} catch {
 			cameraError = "Couldn't access the camera - check your browser's camera permission for this site and try again.";
 		}
@@ -49,7 +76,13 @@
 		<p class="field-error" style="margin: 16px;">{cameraError}</p>
 	{:else}
 		<video bind:this={videoEl} class="qr-scanner-video" muted playsinline></video>
-		<p class="qr-scanner-hint">Point your camera at the QR code displayed at your branch.</p>
+		{#if engineError}
+			<p class="field-error" style="margin: 16px;">{engineError}</p>
+		{:else}
+			<p class="qr-scanner-hint">
+				{slowHint ? 'Still looking - make sure the code is well-lit, steady, and fills most of the frame.' : "Point your camera at the QR code displayed at your branch."}
+			</p>
+		{/if}
 	{/if}
 </div>
 

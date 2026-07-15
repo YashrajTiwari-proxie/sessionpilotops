@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { notifyAnnouncementPush } from './push';
 
 const MANAGE_ROLES = ['owner', 'ops_manager', 'manager'];
 
@@ -108,16 +109,25 @@ export async function createAnnouncement(
 	}
 	if (!params.title.trim()) return { error: 'Give the announcement a title.', status: 400 };
 
-	const { error: insertError } = await supabase.from('announcements').insert({
-		restaurant_id: profile.restaurant_id,
-		title: params.title.trim(),
-		body: params.body.trim() || null,
-		pinned: params.pinned || params.urgent,
-		urgent: params.urgent,
-		photo_path: params.photoPath,
-		created_by: user.id
-	});
+	const { data: inserted, error: insertError } = await supabase
+		.from('announcements')
+		.insert({
+			restaurant_id: profile.restaurant_id,
+			title: params.title.trim(),
+			body: params.body.trim() || null,
+			pinned: params.pinned || params.urgent,
+			urgent: params.urgent,
+			photo_path: params.photoPath,
+			created_by: user.id
+		})
+		.select('id, restaurant_id, title, body, urgent, created_by')
+		.single();
 	if (insertError) return { error: insertError.message, status: 400 };
+
+	if (inserted) {
+		notifyAnnouncementPush(inserted).catch((err) => console.error('[push] announcement notify failed', err));
+	}
+
 	return { success: true };
 }
 

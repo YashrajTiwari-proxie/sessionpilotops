@@ -26,6 +26,7 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let scanning = $state(false);
+	let now = $state(new Date());
 
 	let firstName = $derived((auth.bootstrap?.profile?.full_name ?? 'there').split(' ')[0]);
 	let hour = new Date().getHours();
@@ -45,6 +46,24 @@
 		load();
 	});
 
+	// Only ticks while actually clocked in - no point burning battery on a
+	// per-second timer the rest of the time.
+	$effect(() => {
+		if (!data?.attendance.openRecord) return;
+		const t = setInterval(() => (now = new Date()), 1000);
+		return () => clearInterval(t);
+	});
+
+	let elapsedLabel = $derived.by(() => {
+		const openRecord = data?.attendance.openRecord;
+		if (!openRecord) return null;
+		const totalSeconds = Math.max(0, Math.floor((now.getTime() - new Date(openRecord.clock_in).getTime()) / 1000));
+		const h = Math.floor(totalSeconds / 3600);
+		const m = Math.floor((totalSeconds % 3600) / 60);
+		const s = totalSeconds % 60;
+		return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+	});
+
 	function checklistTitle(c: ChecklistRun['checklists']) {
 		const item = Array.isArray(c) ? c[0] : c;
 		return item?.title ?? 'Checklist';
@@ -54,20 +73,11 @@
 		return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 	}
 
-	async function runAction(action: string, body: Record<string, unknown> = {}) {
-		error = null;
-		busy = true;
-		try {
-			await api.post('/api/mobile/attendance', { action, ...body });
-			await load();
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Something went wrong.';
-		} finally {
-			busy = false;
-		}
-	}
-
 	async function onQrResult(payload: string) {
+		// Close the camera immediately (the code's been read), but keep `busy`
+		// true and visible on the dashboard until the round-trip finishes - the
+		// gap between closing the scanner and the card actually updating was
+		// otherwise silent, which reads as "did that even work?".
 		scanning = false;
 		busy = true;
 		error = null;
@@ -92,28 +102,33 @@
 {#if loading}
 	<p class="empty-state">Loading…</p>
 {:else if data}
-	<div class="card clock-card">
+	<div class="card clock-card" class:clock-active={!!data.attendance.openRecord}>
 		<div class="card-body clock-card-body">
 			{#if data.attendance.checkinMethod === 'qr'}
-				<div>
-					<p class="clock-title">{data.attendance.openRecord ? "You're clocked in" : 'Ready to start your shift?'}</p>
-					<p class="page-sub" style="margin-top: 2px;">Scan the code at your branch to clock {data.attendance.openRecord ? 'out' : 'in'}.</p>
-				</div>
-				<button class="btn btn-primary" disabled={busy} onclick={() => (scanning = true)}>
-					{data.attendance.openRecord ? 'Scan to clock out' : 'Scan to clock in'}
+				{#key data.attendance.openRecord?.id ?? 'out'}
+					<div class="clock-status">
+						<p class="clock-title">
+							{#if data.attendance.openRecord}<span class="live-dot"></span>{/if}
+							{data.attendance.openRecord ? "You're clocked in" : 'Ready to start your shift?'}
+						</p>
+						{#if data.attendance.openRecord && !busy}
+							<p class="clock-timer">{elapsedLabel}</p>
+							<p class="page-sub" style="margin-top: 1px;">Since {fmtTime(data.attendance.openRecord.clock_in)}</p>
+						{:else}
+							<p class="page-sub" style="margin-top: 2px;">
+								{busy ? 'Updating your status…' : `Scan the code at your branch to clock ${data.attendance.openRecord ? 'out' : 'in'}.`}
+							</p>
+						{/if}
+					</div>
+				{/key}
+				<button class="btn {data.attendance.openRecord ? 'btn-danger' : 'btn-primary'}" disabled={busy} onclick={() => (scanning = true)}>
+					{busy ? 'Updating…' : data.attendance.openRecord ? 'Scan to clock out' : 'Scan to clock in'}
 				</button>
-			{:else if data.attendance.openRecord}
-				<div>
-					<p class="clock-title">You're clocked in</p>
-					<p class="page-sub" style="margin-top: 2px;">Since {fmtTime(data.attendance.openRecord.clock_in)}</p>
-				</div>
-				<button class="btn btn-danger" disabled={busy} onclick={() => runAction('clockOut', { id: data?.attendance.openRecord?.id })}>Clock out</button>
 			{:else}
 				<div>
-					<p class="clock-title">Ready to start your shift?</p>
-					<p class="page-sub" style="margin-top: 2px;">Clock in to begin tracking your hours.</p>
+					<p class="clock-title">Time clock not available here</p>
+					<p class="page-sub" style="margin-top: 2px;">Your branch uses the time clock on-site - clock in and out there.</p>
 				</div>
-				<button class="btn btn-primary" disabled={busy} onclick={() => runAction('clockIn')}>Clock in</button>
 			{/if}
 			{#if error}<p class="field-error" style="margin-top: 10px;">{error}</p>{/if}
 		</div>
@@ -212,6 +227,10 @@
 <style>
 	.clock-card {
 		background: linear-gradient(120deg, var(--primary-soft) 0%, var(--surface) 55%);
+		transition: background 500ms var(--ease);
+	}
+	.clock-card.clock-active {
+		background: linear-gradient(120deg, #e5f7ec 0%, var(--surface) 55%);
 	}
 	.clock-card-body {
 		display: flex;
@@ -220,11 +239,44 @@
 		gap: 14px;
 		flex-wrap: wrap;
 	}
+	.clock-status {
+		animation: slideUp var(--dur) var(--ease);
+	}
 	.clock-title {
+		display: flex;
+		align-items: center;
 		font-size: 14px;
 		font-weight: 600;
 	}
+	.clock-timer {
+		font-size: 22px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		font-variant-numeric: tabular-nums;
+		color: var(--success);
+		margin-top: 3px;
+	}
+	.live-dot {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--success);
+		margin-right: 7px;
+		flex: 0 0 auto;
+		animation: livePulse 1.6s ease-in-out infinite;
+	}
+	@keyframes livePulse {
+		0%,
+		100% {
+			box-shadow: 0 0 0 0 rgba(26, 158, 78, 0.45);
+		}
+		50% {
+			box-shadow: 0 0 0 6px rgba(26, 158, 78, 0);
+		}
+	}
 	.stat-row.two-up {
 		grid-template-columns: repeat(2, 1fr);
+		margin-top: 14px;
 	}
 </style>

@@ -2,6 +2,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import type { Profile, Restaurant } from '$shared/types';
 import { getSupabase } from './mobileSupabase';
 import { api } from './api';
+import { registerAndSyncPushToken, deregisterPushToken } from './push';
 
 export type Bootstrap = {
 	profile: Profile | null;
@@ -44,6 +45,7 @@ export const auth = {
 			if (session) {
 				try {
 					await loadBootstrap();
+					registerAndSyncPushToken(session.user.id).catch(() => {});
 				} catch (err) {
 					// A failure here (expired/invalid persisted session, a
 					// transient network error, etc.) must never leave the app
@@ -85,10 +87,13 @@ export const auth = {
 			// render without profile/restaurant data until the next load.
 			console.error('[auth] bootstrap load failed after login', err);
 		}
+
+		registerAndSyncPushToken(result.session.user.id).catch(() => {});
 	},
 
 	async logout() {
 		const supabase = await getSupabase();
+		if (user) await deregisterPushToken(user.id).catch(() => {});
 		await supabase.auth.signOut();
 		session = null;
 		user = null;

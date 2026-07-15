@@ -3,11 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
+	import { initPushTapHandling } from '$lib/push';
 
 	let { children } = $props();
 
 	$effect(() => {
 		auth.init();
+		initPushTapHandling();
 	});
 
 	$effect(() => {
