@@ -4,10 +4,10 @@
 // FCM_SERVICE_ACCOUNT_JSON env var.
 
 import { SignJWT, importPKCS8 } from 'jose';
+import type { PushNotification, SendResult } from './types';
 
 export type ServiceAccount = { project_id: string; client_email: string; private_key: string };
-
-export type PushNotification = { title: string; body: string; deeplink: string };
+export type { PushNotification, SendResult };
 
 let cachedAccessToken: { token: string; expiresAt: number } | null = null;
 
@@ -44,8 +44,6 @@ async function getAccessToken(serviceAccount: ServiceAccount): Promise<string> {
 	return cachedAccessToken.token;
 }
 
-export type SendResult = { succeeded: number; deadTokens: string[]; errors: string[] };
-
 /** Sends to each Android token individually. */
 export async function sendFcm(serviceAccount: ServiceAccount, tokens: string[], notification: PushNotification): Promise<SendResult> {
 	if (tokens.length === 0) return { succeeded: 0, deadTokens: [], errors: [] };
@@ -66,7 +64,20 @@ export async function sendFcm(serviceAccount: ServiceAccount, tokens: string[], 
 					message: {
 						token,
 						notification: { title: notification.title, body: notification.body },
-						data: { deeplink: notification.deeplink }
+						// `sound` here is effectively decorative - on Android O+ the
+						// notification channel (see mobile/src/lib/push.ts) is what
+						// actually governs sound/importance/vibration for a given
+						// channel_id, this field is just kept for parity with apns.ts.
+						android: {
+							notification: {
+								channel_id: notification.channelId,
+								sound: 'default'
+							}
+						},
+						data: {
+							deeplink: notification.deeplink,
+							...notification.data
+						}
 					}
 				})
 			});

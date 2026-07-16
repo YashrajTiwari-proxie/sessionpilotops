@@ -16,6 +16,7 @@ import { FCM_SERVICE_ACCOUNT_JSON, APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY, 
 import { getSupabaseAdmin } from '../supabaseAdmin';
 import { sendFcm, type ServiceAccount } from './fcm';
 import { sendApns, type ApnsConfig } from './apns';
+import type { PushNotification } from './types';
 
 export type ChatMessagePayload = {
 	table: 'chat_messages';
@@ -90,7 +91,7 @@ export async function dispatchPush(payload: PushDispatchPayload): Promise<Dispat
 	const supabase = getSupabaseAdmin();
 
 	let recipientIds: string[];
-	let notification: { title: string; body: string; deeplink: string };
+	let notification: PushNotification;
 
 	if ('table' in payload) {
 		const { recipientIds: ids, title } = await resolveChatRecipients(payload.record);
@@ -98,14 +99,18 @@ export async function dispatchPush(payload: PushDispatchPayload): Promise<Dispat
 		notification = {
 			title,
 			body: payload.record.body?.slice(0, 120) || (payload.record.photo_path ? '📷 Photo' : 'New message'),
-			deeplink: `/chat/${payload.record.conversation_id}`
+			deeplink: `/chat/${payload.record.conversation_id}`,
+			channelId: 'messages-v2',
+			data: { type: 'chat', conversationId: payload.record.conversation_id }
 		};
 	} else {
 		recipientIds = await resolveAnnouncementRecipients(payload.record);
 		notification = {
 			title: (payload.record.urgent ? '🔴 ' : '') + payload.record.title,
 			body: payload.record.body?.slice(0, 120) ?? '',
-			deeplink: '/announcements'
+			deeplink: '/announcements',
+			channelId: payload.record.urgent ? 'urgent-announcements-v2' : 'announcements-v2',
+			data: { type: 'announcement', announcementId: payload.record.id, urgent: String(payload.record.urgent) }
 		};
 	}
 

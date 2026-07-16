@@ -26,6 +26,17 @@
 	let errorMsg = $state('');
 	let loading = $state(true);
 	let listEl = $state<HTMLDivElement | null>(null);
+	let showScrollButton = $state(false);
+
+	/** Shows the jump-to-bottom button once the user has scrolled far enough
+	 * up that the latest message is out of view - messages keep arriving via
+	 * realtime while someone is reading older history, and force-scrolling
+	 * them back down on every insert would yank the view out from under them. */
+	function handleScroll() {
+		if (!listEl) return;
+		const distanceFromBottom = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight;
+		showScrollButton = distanceFromBottom > 120;
+	}
 
 	const profileCache = new Map<string, { name: string; avatar: string | null }>();
 	let restaurantId: string | null = null;
@@ -122,6 +133,10 @@
 
 			async function handleInsert(row: any) {
 				if (messages.some((m) => m.id === row.id)) return;
+				// Capture this before appending - once the new row is in `messages`
+				// the container has already grown, so scrollHeight would already
+				// reflect the new (unread) content and always look "not at bottom".
+				const wasAtBottom = !listEl || listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 120;
 				const sender = await resolveSender(client, row.sender_id);
 				let photoUrl: string | null = null;
 				if (row.photo_path) {
@@ -132,7 +147,12 @@
 					...messages,
 					{ id: row.id, senderId: row.sender_id, senderName: sender.name, senderAvatar: sender.avatar, body: row.body, photoPath: row.photo_path, photoUrl, createdAt: row.created_at }
 				];
-				scrollToBottom();
+				if (wasAtBottom) {
+					scrollToBottom();
+				} else {
+					await tick();
+					handleScroll();
+				}
 				markAsRead();
 			}
 
@@ -248,7 +268,7 @@
 </script>
 
 <div class="thread">
-	<div class="messages" bind:this={listEl}>
+	<div class="messages" bind:this={listEl} onscroll={handleScroll}>
 		{#if loading}
 			<p class="muted">Loading…</p>
 		{:else if messages.length === 0}
@@ -270,6 +290,22 @@
 					</div>
 				</div>
 			{/each}
+		{/if}
+
+		{#if showScrollButton}
+			<button
+				type="button"
+				class="scroll-bottom-btn"
+				aria-label="Scroll to latest messages"
+				onclick={() => {
+					scrollToBottom();
+					showScrollButton = false;
+				}}
+			>
+				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M6 9l6 6 6-6" />
+				</svg>
+			</button>
 		{/if}
 	</div>
 
@@ -315,6 +351,23 @@
 		color: var(--muted-2);
 		font-size: 13px;
 		text-align: center;
+	}
+	.scroll-bottom-btn {
+		position: sticky;
+		bottom: 4px;
+		align-self: flex-end;
+		width: 36px;
+		height: 36px;
+		flex: 0 0 auto;
+		border-radius: 50%;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		box-shadow: var(--shadow-md);
+		color: var(--text-2);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		z-index: 5;
 	}
 	.row {
 		display: flex;

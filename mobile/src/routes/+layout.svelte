@@ -3,13 +3,14 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
-	import { initPushTapHandling } from '$lib/push';
+	import { initPushHandlers } from '$lib/push';
+	import UrgentAnnouncementPopup from '$lib/components/UrgentAnnouncementPopup.svelte';
 
 	let { children } = $props();
 
 	$effect(() => {
 		auth.init();
-		initPushTapHandling();
+		initPushHandlers();
 	});
 
 	$effect(() => {
@@ -27,6 +28,10 @@
 	<div class="boot-screen">Loading…</div>
 {:else}
 	{@render children()}
+	<UrgentAnnouncementPopup
+		announcements={auth.bootstrap?.urgentAnnouncements ?? []}
+		myProfileId={auth.bootstrap?.profile?.id}
+	/>
 {/if}
 
 <style>

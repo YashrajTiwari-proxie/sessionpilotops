@@ -1,6 +1,16 @@
 import { platform } from '@tauri-apps/plugin-os';
 import { Store } from '@tauri-apps/plugin-store';
-import { isPermissionGranted, requestPermission, registerForPushNotifications, unregisterForPushNotifications, onNotificationClicked } from '@choochmeque/tauri-plugin-notifications-api';
+import {
+	isPermissionGranted,
+	requestPermission,
+	registerForPushNotifications,
+	unregisterForPushNotifications,
+	onNotificationClicked,
+	onNotificationReceived,
+	sendNotification,
+	createChannel,
+	Importance
+} from '@choochmeque/tauri-plugin-notifications-api';
 import { goto } from '$app/navigation';
 import { api } from './api';
 
@@ -17,6 +27,50 @@ function currentPlatform(): 'ios' | 'android' | null {
 }
 
 /**
+ * Android-only - iOS has no channel concept, notification sound/importance is
+ * set per-notification instead. These ids must match exactly what
+ * src/lib/server/push/dispatch.ts sets as `channelId`, or Android silently
+ * falls back to a generic, sound-less, low-importance default channel.
+ *
+ * Channel settings (sound, importance, vibration) are locked by Android after
+ * first creation - the user can still override them from system settings,
+ * but this app can never downgrade/change them later, only create once.
+ *
+ * `sound` is deliberately omitted - the native plugin treats it as a raw
+ * resource filename (res/raw/<name>.*), not a "use system default" keyword,
+ * so passing the literal string "default" points at a resource that doesn't
+ * exist and the channel ends up silently soundless. Leaving it unset lets
+ * Android's own NotificationChannel constructor apply its built-in default
+ * notification sound.
+ *
+ * Ids carry a "-v2" suffix: any device that already registered the old
+ * "messages"/"announcements"/"urgent-announcements" channels before this
+ * fix has them permanently locked in their old (broken, soundless) config -
+ * calling createChannel() again with the same id is a silent no-op, it does
+ * NOT update an existing channel. Bumping the id makes every device
+ * register a brand-new channel with the corrected settings instead of
+ * requiring a manual uninstall/clear-data. The old ids are simply abandoned
+ * (harmless - just an unused channel left in system settings).
+ */
+async function ensureNotificationChannels(): Promise<void> {
+	if (currentPlatform() !== 'android') return;
+	try {
+		await createChannel({ id: 'messages-v2', name: 'Chat messages', importance: Importance.High, vibration: true });
+		await createChannel({ id: 'announcements-v2', name: 'Announcements', importance: Importance.High, vibration: true });
+		await createChannel({
+			id: 'urgent-announcements-v2',
+			name: 'Urgent announcements',
+			importance: Importance.High,
+			vibration: true,
+			lights: true,
+			lightColor: '#f48d16'
+		});
+	} catch (err) {
+		console.error('[push] channel creation failed', err);
+	}
+}
+
+/**
  * Call after login/app-init once a session exists. No-op on desktop (dev).
  *
  * Goes through /api/mobile/push-token rather than writing to Supabase
@@ -30,6 +84,8 @@ export async function registerAndSyncPushToken(): Promise<void> {
 	if (!platformName) return;
 
 	try {
+		await ensureNotificationChannels();
+
 		let granted = await isPermissionGranted();
 		if (!granted) {
 			const permission = await requestPermission();
@@ -69,13 +125,36 @@ export async function deregisterPushToken(): Promise<void> {
 	}
 }
 
-/** Registers the tap-to-open handler once at app root - covers both a tap
- * while running and a cold start launched by tapping a notification. */
-export async function initPushTapHandling(): Promise<void> {
+/** Registers the tap-to-open and foreground-display handlers once at app
+ * root - covers both a tap while running and a cold start launched by
+ * tapping a notification. */
+export async function initPushHandlers(): Promise<void> {
 	if (!currentPlatform()) return;
 
 	await onNotificationClicked((data) => {
 		const deeplink = data.data?.deeplink;
 		if (deeplink) goto(deeplink);
+	});
+
+	// Both the Android and iOS sides of this plugin deliberately suppress the
+	// OS's own foreground presentation for *push* notifications (Android:
+	// onMessageReceived only fires this JS event and never calls its
+	// notification-builder path; iOS: willPresent() returns an empty
+	// UNNotificationPresentationOptions for anything delivered via
+	// UNPushNotificationTrigger) - by design, so the app can decide what to
+	// do with a push that arrives while it's already open. Without this,
+	// a push received in the foreground is completely invisible: no banner,
+	// no sound, nothing. Re-posting it ourselves through sendNotification()
+	// routes it through the same channel-based (Android) / system (iOS)
+	// sound handling a backgrounded delivery gets.
+	await onNotificationReceived((notification) => {
+		if (notification.source !== 'push') return;
+		sendNotification({
+			id: notification.id,
+			title: notification.title,
+			body: notification.body,
+			channelId: notification.channelId,
+			extra: notification.extra
+		}).catch((err) => console.error('[push] foreground display failed', err));
 	});
 }

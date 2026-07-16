@@ -50,6 +50,83 @@ async function unsubscribeFromChatUnread() {
 	if (channel) await channel.unsubscribe();
 }
 
+// Mirrors subscribeToChatUnread - without this, a new urgent announcement
+// only shows up (via UrgentAnnouncementPopup) after the next full
+// bootstrap load (app restart/login), not while the user already has the
+// app open. /api/mobile/bootstrap's own urgentAnnouncements query excludes
+// self-authored ones and resolves authorName via a profiles join; this
+// mirrors both since postgres_changes payloads only carry the raw row.
+let urgentAnnouncementsChannel: RealtimeChannel | null = null;
+let urgentAnnouncementsPollId: ReturnType<typeof setInterval> | null = null;
+
+function mergeUrgentAnnouncement(row: { id: string; title: string; body: string | null; created_at: string }, authorName: string) {
+	if (!bootstrap || bootstrap.urgentAnnouncements.some((a) => a.id === row.id)) return;
+	bootstrap = {
+		...bootstrap,
+		urgentAnnouncements: [{ id: row.id, title: row.title, body: row.body ?? '', createdAt: row.created_at, authorName }, ...bootstrap.urgentAnnouncements]
+	};
+}
+
+// The chat thread screen's own realtime subscription has a documented note
+// that Supabase Realtime can silently drop a connection or (as observed
+// with this table specifically) just never deliver postgres_changes at all
+// depending on the self-hosted instance's publication/replication state -
+// so this can't be the only mechanism. A cheap poll is the fallback that
+// guarantees an urgent announcement surfaces within one interval regardless
+// of whatever is wrong with realtime for a given device/table.
+async function pollUrgentAnnouncements(userId: string, restaurantId: string) {
+	const supabase = await getSupabase();
+	const since = new Date();
+	since.setDate(since.getDate() - 3);
+
+	const { data } = await supabase
+		.from('announcements')
+		.select('id, title, body, created_at, created_by, profiles(full_name)')
+		.eq('restaurant_id', restaurantId)
+		.eq('urgent', true)
+		.gte('created_at', since.toISOString())
+		.order('created_at', { ascending: false });
+
+	for (const row of data ?? []) {
+		if (row.created_by === userId) continue;
+		const author = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+		mergeUrgentAnnouncement(row, author?.full_name ?? 'Manager');
+	}
+}
+
+async function subscribeToUrgentAnnouncements(userId: string, restaurantId: string) {
+	if (urgentAnnouncementsChannel) return;
+	const supabase = await getSupabase();
+	urgentAnnouncementsChannel = supabase
+		.channel('global-urgent-announcements')
+		.on(
+			'postgres_changes',
+			{ event: 'INSERT', schema: 'public', table: 'announcements', filter: `restaurant_id=eq.${restaurantId}` },
+			async (payload) => {
+				const row = payload.new as { id: string; title: string; body: string | null; urgent: boolean; created_by: string; created_at: string };
+				if (!row.urgent || row.created_by === userId) return;
+
+				const { data: author } = await supabase.from('profiles').select('full_name').eq('id', row.created_by).single();
+				mergeUrgentAnnouncement(row, author?.full_name ?? 'Manager');
+			}
+		)
+		.subscribe();
+
+	pollUrgentAnnouncements(userId, restaurantId).catch(() => {});
+	urgentAnnouncementsPollId = setInterval(() => {
+		pollUrgentAnnouncements(userId, restaurantId).catch(() => {});
+	}, 15000);
+}
+
+async function unsubscribeFromUrgentAnnouncements() {
+	const channel = urgentAnnouncementsChannel;
+	urgentAnnouncementsChannel = null;
+	if (channel) await channel.unsubscribe();
+
+	if (urgentAnnouncementsPollId) clearInterval(urgentAnnouncementsPollId);
+	urgentAnnouncementsPollId = null;
+}
+
 export const auth = {
 	get session() {
 		return session;
@@ -86,6 +163,7 @@ export const auth = {
 					await loadBootstrap();
 					registerAndSyncPushToken().catch(() => {});
 					subscribeToChatUnread(session.user.id).catch(() => {});
+					if (bootstrap?.restaurant?.id) subscribeToUrgentAnnouncements(session.user.id, bootstrap.restaurant.id).catch(() => {});
 				} catch (err) {
 					// A failure here (expired/invalid persisted session, a
 					// transient network error, etc.) must never leave the app
@@ -106,6 +184,7 @@ export const auth = {
 				if (!newSession) {
 					bootstrap = null;
 					unsubscribeFromChatUnread().catch(() => {});
+					unsubscribeFromUrgentAnnouncements().catch(() => {});
 				}
 			});
 		} finally {
@@ -133,12 +212,14 @@ export const auth = {
 
 		registerAndSyncPushToken().catch(() => {});
 		subscribeToChatUnread(result.session.user.id).catch(() => {});
+		if (bootstrap?.restaurant?.id) subscribeToUrgentAnnouncements(result.session.user.id, bootstrap.restaurant.id).catch(() => {});
 	},
 
 	async logout() {
 		const supabase = await getSupabase();
 		if (user) await deregisterPushToken().catch(() => {});
 		await unsubscribeFromChatUnread();
+		await unsubscribeFromUrgentAnnouncements();
 		await supabase.auth.signOut();
 		session = null;
 		user = null;
