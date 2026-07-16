@@ -226,7 +226,11 @@
 {/if}
 
 {#if scanning}
-	<QrScanner onResult={onQrResult} onClose={() => (scanning = false)} />
+	<QrScanner
+		onResult={onQrResult}
+		onClose={() => (scanning = false)}
+		deniedMessage="Couldn't access the camera. Enable camera access for SessionPilot OPS in your device Settings, then try again."
+	/>
 {/if}
 
 <style>

@@ -268,29 +268,31 @@
 </script>
 
 <div class="thread">
-	<div class="messages" bind:this={listEl} onscroll={handleScroll}>
-		{#if loading}
-			<p class="muted">Loading…</p>
-		{:else if messages.length === 0}
-			<p class="muted">No messages yet. Say hello 👋</p>
-		{:else}
-			{#each messages as msg (msg.id)}
-				{@const mine = msg.senderId === auth.user?.id}
-				<div class="row" class:mine>
-					{#if !mine}
-						<span class="avatar">{initialsOf(msg.senderName)}</span>
-					{/if}
-					<div class="col">
-						{#if !mine}<span class="sender">{msg.senderName}</span>{/if}
-						<div class="bubble" class:mine>
-							{#if msg.photoUrl}<img src={msg.photoUrl} alt="Attachment" class="photo" />{/if}
-							{#if msg.body}<p>{msg.body}</p>{/if}
+	<div class="messages-wrap">
+		<div class="messages" bind:this={listEl} onscroll={handleScroll}>
+			{#if loading}
+				<p class="muted">Loading…</p>
+			{:else if messages.length === 0}
+				<p class="muted">No messages yet. Say hello 👋</p>
+			{:else}
+				{#each messages as msg (msg.id)}
+					{@const mine = msg.senderId === auth.user?.id}
+					<div class="row" class:mine>
+						{#if !mine}
+							<span class="avatar">{initialsOf(msg.senderName)}</span>
+						{/if}
+						<div class="col">
+							{#if !mine}<span class="sender">{msg.senderName}</span>{/if}
+							<div class="bubble" class:mine>
+								{#if msg.photoUrl}<img src={msg.photoUrl} alt="Attachment" class="photo" />{/if}
+								{#if msg.body}<p>{msg.body}</p>{/if}
+							</div>
+							<span class="time">{formatTime(msg.createdAt)}</span>
 						</div>
-						<span class="time">{formatTime(msg.createdAt)}</span>
 					</div>
-				</div>
-			{/each}
-		{/if}
+				{/each}
+			{/if}
+		</div>
 
 		{#if showScrollButton}
 			<button
@@ -338,6 +340,14 @@
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
+		overflow: hidden;
+	}
+	.messages-wrap {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
 	}
 	.messages {
 		flex: 1;
@@ -352,13 +362,17 @@
 		font-size: 13px;
 		text-align: center;
 	}
+	/* Deliberately a sibling of .messages (positioned within .messages-wrap,
+	   not .messages itself) - a position:sticky child inside a scrolling flex
+	   column is finicky across WebKit versions. Being absolutely positioned
+	   against the non-scrolling wrapper instead means it floats in a fixed
+	   spot above the composer regardless of scroll position, no ambiguity. */
 	.scroll-bottom-btn {
-		position: sticky;
-		bottom: 4px;
-		align-self: flex-end;
-		width: 36px;
-		height: 36px;
-		flex: 0 0 auto;
+		position: absolute;
+		right: 16px;
+		bottom: 16px;
+		width: 38px;
+		height: 38px;
 		border-radius: 50%;
 		background: var(--surface);
 		border: 1px solid var(--border);

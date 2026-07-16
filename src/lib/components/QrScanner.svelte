@@ -4,10 +4,15 @@
 
 	let {
 		onResult,
-		onClose
+		onClose,
+		deniedMessage = "Couldn't access the camera - check your browser's camera permission for this site and try again."
 	}: {
 		onResult: (payload: string) => void;
 		onClose: () => void;
+		/** Web (browser permission UI) and the native mobile app (OS Settings)
+		 * need different wording here - callers on mobile should pass
+		 * something pointing at device Settings instead of "browser"/"site". */
+		deniedMessage?: string;
 	} = $props();
 
 	let videoEl: HTMLVideoElement | null = $state(null);
@@ -54,7 +59,7 @@
 				if (scanner && !engineError) slowHint = true;
 			}, 8000);
 		} catch {
-			cameraError = "Couldn't access the camera - check your browser's camera permission for this site and try again.";
+			cameraError = deniedMessage;
 		}
 	});
 

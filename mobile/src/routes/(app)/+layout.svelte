@@ -4,6 +4,7 @@
 	import { filterByFeatures } from '$shared/nav';
 	import { auth } from '$lib/auth.svelte';
 	import { chatUi } from '$lib/chatUi.svelte';
+	import ConnectivityBadge from '$lib/components/ConnectivityBadge.svelte';
 
 	let { children } = $props();
 
@@ -81,7 +82,10 @@
 				<span class="header-title">{chatUi.threadTitle ?? 'Chat'}</span>
 				<span class="header-spacer"></span>
 			{:else}
-				<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
+				<span class="header-brand">
+					<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="header-logo" />
+					<ConnectivityBadge />
+				</span>
 				<button class="btn btn-ghost icon-btn" title="Log out" onclick={handleLogout}>
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 						<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -127,7 +131,15 @@
 	}
 
 	.shell {
-		min-height: 100dvh;
+		/* A hard cap, not min-height - flex-grow only has a definite budget
+		   to distribute when the container's own size is definite. With
+		   min-height (a floor, not a cap), the browser falls back to sizing
+		   .shell off its children's natural content height, which for a
+		   long chat thread means the whole page grows instead of .main-inner
+		   clipping into an internally-scrolling region - the composer then
+		   just moves wherever page-level scroll puts it instead of staying
+		   fixed at the bottom. */
+		height: 100dvh;
 		display: flex;
 		flex-direction: column;
 	}
@@ -148,6 +160,12 @@
 		z-index: 20;
 	}
 
+	.header-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+	}
+
 	.header-logo {
 		height: 18px;
 		width: auto;
@@ -166,6 +184,8 @@
 	.main-inner {
 		flex: 1;
 		min-height: 0;
+		overflow-y: auto;
+		-webkit-overflow-scrolling: touch;
 		padding: 16px 14px calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 16px);
 		animation: fadeIn var(--dur) var(--ease);
 	}
@@ -174,6 +194,14 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
+		/* .shell only sets min-height:100dvh (a floor, not a cap), and nothing
+		   in the chain down to the chat thread's own .messages had an
+		   overflow boundary - without one, the whole page grows to fit the
+		   message list instead of clipping it into an internally-scrolling
+		   region, so .messages' own overflow-y:auto never actually engages
+		   (the page scrolls instead). Only chat threads need this containment;
+		   every other screen intentionally scrolls as a normal page. */
+		overflow: hidden;
 	}
 
 	.bottom-nav {

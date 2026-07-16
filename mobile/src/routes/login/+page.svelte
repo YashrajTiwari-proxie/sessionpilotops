@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth.svelte';
+	import ConnectivityBadge from '$lib/components/ConnectivityBadge.svelte';
 
 	let identifier = $state('');
 	let password = $state('');
@@ -26,6 +27,7 @@
 	<div class="auth-card">
 		<div class="auth-brand">
 			<img src="/branding/logo-dark.png" alt="SessionPilot OPS" class="auth-brand-logo" />
+			<ConnectivityBadge />
 		</div>
 
 		<h1 class="page-title" style="margin-bottom: 4px;">Log in</h1>
@@ -79,6 +81,9 @@
 	}
 
 	.auth-brand {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		margin-bottom: 24px;
 	}
 

@@ -44,6 +44,15 @@
 		--bottom-nav-h: 72px;
 	}
 
+	/* A native app shell shouldn't pinch-zoom/double-tap-zoom like a browser
+	   tab - the viewport meta tag (maximum-scale=1, user-scalable=no) covers
+	   most WebViews, but touch-action is the more reliable belt-and-suspenders
+	   way to actually suppress the pinch gesture itself. */
+	:global(html),
+	:global(body) {
+		touch-action: pan-x pan-y;
+	}
+
 	/* tokens.css's .card-header is a tight flex row on phone-width screens,
 	   and .btn sets white-space: nowrap - without an explicit flex-shrink,
 	   a "View all" button can get squeezed below its own text width and

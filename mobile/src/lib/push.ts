@@ -26,6 +26,32 @@ function currentPlatform(): 'ios' | 'android' | null {
 	return p === 'ios' || p === 'android' ? p : null;
 }
 
+/** Reactive so screens (the You tab) can show a clear "notifications are
+ * off" notice instead of push silently never arriving with no explanation
+ * anywhere. 'unsupported' covers desktop dev, where there's nothing to ask. */
+let permissionState = $state<'granted' | 'denied' | 'unsupported' | 'checking'>('checking');
+
+export const pushPermission = {
+	get state() {
+		return permissionState;
+	}
+};
+
+/** Re-checks the OS-level permission without prompting - call when a screen
+ * that surfaces this status becomes visible, since the user may have
+ * changed it from system Settings since the last check. */
+export async function refreshPushPermissionState(): Promise<void> {
+	if (!currentPlatform()) {
+		permissionState = 'unsupported';
+		return;
+	}
+	try {
+		permissionState = (await isPermissionGranted()) ? 'granted' : 'denied';
+	} catch (err) {
+		console.error('[push] permission check failed', err);
+	}
+}
+
 /**
  * Android-only - iOS has no channel concept, notification sound/importance is
  * set per-notification instead. These ids must match exactly what
@@ -81,7 +107,10 @@ async function ensureNotificationChannels(): Promise<void> {
  */
 export async function registerAndSyncPushToken(): Promise<void> {
 	const platformName = currentPlatform();
-	if (!platformName) return;
+	if (!platformName) {
+		permissionState = 'unsupported';
+		return;
+	}
 
 	try {
 		await ensureNotificationChannels();
@@ -91,6 +120,7 @@ export async function registerAndSyncPushToken(): Promise<void> {
 			const permission = await requestPermission();
 			granted = permission === 'granted';
 		}
+		permissionState = granted ? 'granted' : 'denied';
 		if (!granted) return;
 
 		const token = await registerForPushNotifications();

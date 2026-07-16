@@ -37,7 +37,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 		// on-screen message alone, without needing a remote devtools session.
 		const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
 		console.error(`[api] xx ${method} ${url} - network error - ${detail}`);
-		throw new ApiError(`Could not reach ${url} (${detail})`, 0);
+		throw new ApiError(`No internet connection. Check your network and try again.`, 0);
 	}
 
 	const rawBody = await res.text();

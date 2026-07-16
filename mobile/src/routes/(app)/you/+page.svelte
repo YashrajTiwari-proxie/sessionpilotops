@@ -2,6 +2,25 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth.svelte';
 	import { filterByFeatures } from '$shared/nav';
+	import { pushPermission, refreshPushPermissionState, registerAndSyncPushToken } from '$lib/push';
+
+	// Reflects the OS-level state fresh each time this screen is shown - the
+	// user may have flipped it in system Settings since the app last checked,
+	// and this is the one place in the app that tells them push is off at all.
+	$effect(() => {
+		refreshPushPermissionState();
+	});
+
+	let requesting = $state(false);
+
+	async function enableNotifications() {
+		requesting = true;
+		try {
+			await registerAndSyncPushToken();
+		} finally {
+			requesting = false;
+		}
+	}
 
 	const MORE_ITEMS = [
 		{ href: '/announcements', label: 'Announcements', featureKey: 'announcements' },
@@ -41,6 +60,20 @@
 	</div>
 </div>
 
+{#if pushPermission.state === 'denied'}
+	<div class="card" style="margin-top: 14px;">
+		<div class="card-body notif-notice">
+			<p class="row-title">Notifications are off</p>
+			<p class="row-meta">
+				You won't get alerts for new chat messages or announcements. Enable them in your device Settings → Notifications → SessionPilot OPS.
+			</p>
+			<button class="btn btn-primary full-width" style="margin-top: 10px;" onclick={enableNotifications} disabled={requesting}>
+				{requesting ? 'Checking…' : 'Try enabling again'}
+			</button>
+		</div>
+	</div>
+{/if}
+
 {#if moreItems.length > 0}
 	<div class="card" style="margin-top: 14px;">
 		<div class="card-header"><span class="card-title">More</span></div>
@@ -64,5 +97,9 @@
 	}
 	.logout-btn {
 		color: var(--danger);
+	}
+	.notif-notice .row-meta {
+		margin-top: 4px;
+		line-height: 1.5;
 	}
 </style>
