@@ -119,6 +119,11 @@ export async function sendApns(config: ApnsConfig, tokens: string[], notificatio
 
 				const reason = (json as { reason?: string } | null)?.reason;
 				if (status === 410 || reason === 'BadDeviceToken' || reason === 'Unregistered') {
+					// This silently deletes the token from push_tokens (see
+					// dispatch.ts) - logging here is the only way to ever
+					// see *why* Apple rejected it (env mismatch, malformed
+					// token, etc.) before the row disappears.
+					console.error(`[push] APNs marking token dead - ${status} ${reason ?? ''}: ${JSON.stringify(json)}`);
 					deadTokens.push(token);
 				} else {
 					const message = `APNs ${status} ${reason ?? ''}: ${JSON.stringify(json)}`;

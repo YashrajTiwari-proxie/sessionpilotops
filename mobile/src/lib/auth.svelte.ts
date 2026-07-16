@@ -1,7 +1,7 @@
 import type { RealtimeChannel, Session, User } from '@supabase/supabase-js';
 import type { Profile, Restaurant } from '$shared/types';
 import { getSupabase } from './mobileSupabase';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { registerAndSyncPushToken, deregisterPushToken } from './push';
 
 export type Bootstrap = {
@@ -165,16 +165,30 @@ export const auth = {
 					subscribeToChatUnread(session.user.id).catch(() => {});
 					if (bootstrap?.restaurant?.id) subscribeToUrgentAnnouncements(session.user.id, bootstrap.restaurant.id).catch(() => {});
 				} catch (err) {
-					// A failure here (expired/invalid persisted session, a
-					// transient network error, etc.) must never leave the app
-					// stuck on the boot screen forever with no way to recover -
-					// fall back to a signed-out state so the user lands on the
-					// login screen instead of an infinite "Loading...".
-					console.error('[auth] bootstrap load failed, signing out', err);
-					await supabase.auth.signOut().catch(() => {});
-					session = null;
-					user = null;
-					bootstrap = null;
+					// Only an actual 401 means the session itself is
+					// invalid/expired - that's the one case where signing
+					// out (and deregistering the push token, since that
+					// server call needs the still-valid session to
+					// authenticate) is correct. Anything else here (a
+					// network blip, a 5xx, api.ts's own status-0 "couldn't
+					// reach the server" case) is transient - treating those
+					// the same as an expired session used to force-sign-out
+					// the user on every hiccup (the "randomly bounced to the
+					// login screen" symptom), and after the token-cleanup
+					// fix above, was *also* silently deleting a perfectly
+					// good push token on every one of those hiccups. Leave
+					// the session alone here so the UI can just retry;
+					// screens already tolerate a temporarily-null bootstrap.
+					if (err instanceof ApiError && err.status === 401) {
+						console.error('[auth] session invalid, signing out', err);
+						await deregisterPushToken().catch(() => {});
+						await supabase.auth.signOut().catch(() => {});
+						session = null;
+						user = null;
+						bootstrap = null;
+					} else {
+						console.error('[auth] bootstrap load failed (non-auth error), keeping session', err);
+					}
 				}
 			}
 

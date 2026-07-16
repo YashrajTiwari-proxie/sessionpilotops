@@ -90,6 +90,9 @@ export async function sendFcm(serviceAccount: ServiceAccount, tokens: string[], 
 			const json = await res.json().catch(() => null);
 			const status = json?.error?.status;
 			if (status === 'UNREGISTERED' || status === 'NOT_FOUND' || status === 'INVALID_ARGUMENT') {
+				// Silently deleted from push_tokens by dispatch.ts - log why
+				// before it disappears (see apns.ts for the same pattern).
+				console.error(`[push] FCM marking token dead - ${res.status} ${status ?? ''}: ${json?.error?.message ?? JSON.stringify(json)}`);
 				deadTokens.push(token);
 			} else {
 				const message = `FCM ${res.status} ${status ?? ''}: ${json?.error?.message ?? JSON.stringify(json)}`;
