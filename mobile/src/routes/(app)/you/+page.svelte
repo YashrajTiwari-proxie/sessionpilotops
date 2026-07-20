@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth.svelte';
 	import { filterByFeatures } from '$shared/nav';
-	import { pushPermission, refreshPushPermissionState, registerAndSyncPushToken } from '$lib/push';
+	import { pushPermission, refreshPushPermissionState, registerAndSyncPushToken } from '$lib/push.svelte';
 
 	// Reflects the OS-level state fresh each time this screen is shown - the
 	// user may have flipped it in system Settings since the app last checked,

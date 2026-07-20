@@ -2,7 +2,7 @@ import type { RealtimeChannel, Session, User } from '@supabase/supabase-js';
 import type { Profile, Restaurant } from '$shared/types';
 import { getSupabase } from './mobileSupabase';
 import { api, ApiError } from './api';
-import { registerAndSyncPushToken, deregisterPushToken } from './push';
+import { registerAndSyncPushToken, deregisterPushToken } from './push.svelte';
 
 export type Bootstrap = {
 	profile: Profile | null;
@@ -214,6 +214,17 @@ export const auth = {
 
 		session = result.session;
 		user = result.session.user;
+
+		// Invalidate every other session for this account - single-device
+		// push registration (see /api/mobile/push-token) only stops a stale
+		// device from getting *notifications*, it's still fully logged in
+		// and could otherwise be used (a phone someone forgot to hand back,
+		// shared credentials, etc.) to falsely clock in/out as this
+		// employee. This actually revokes the other session's tokens
+		// server-side - its next request of any kind gets a 401, which
+		// init()'s catch block already turns into a clean local sign-out
+		// (deregistering that device's push token too).
+		await supabase.auth.signOut({ scope: 'others' }).catch((err) => console.error('[auth] signing out other devices failed', err));
 
 		try {
 			await loadBootstrap();

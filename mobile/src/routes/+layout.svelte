@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
-	import { initPushHandlers } from '$lib/push';
+	import { initPushHandlers } from '$lib/push.svelte';
 	import UrgentAnnouncementPopup from '$lib/components/UrgentAnnouncementPopup.svelte';
 
 	let { children } = $props();
